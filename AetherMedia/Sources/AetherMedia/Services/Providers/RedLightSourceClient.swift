@@ -297,7 +297,7 @@ public final class RedLightSourceClient: @unchecked Sendable {
               RedLightReleaseMatcher.matches(record.name, item: item, episode: episode,
                 sourceImdb: record.imdb, identityBound: record.identityBound,
                 allowPacks: configuration.includeSeasonPacks) else { return nil }
-        let isPack = episode.map { !NativeReleaseMatcher.hasExactEpisode(record.name, episode: $0) } ?? false
+        let isPack = episode.map { !EpisodeReleaseMatcher.hasExactEpisode(record.name, episode: $0) } ?? false
         guard !isPack || record.hash != nil else { return nil }
         return SourceStream(id: "native.redlight:\(backend.id):\(record.hash ?? record.url!.absoluteString):\(record.index ?? -1)",
                             title: record.name, providerName: "Red Light · \(backend.name)", sizeBytes: record.size, seeds: record.seeds,
@@ -337,7 +337,7 @@ public enum RedLightReleaseMatcher {
         guard let episode else { return false }
         if !bound, let year = item.releaseYear, edition != year,
            name.split(separator: " ").last != Substring(String(year)) { return false }
-        if NativeReleaseMatcher.hasExactEpisode(release, episode: episode) { return true }
+        if EpisodeReleaseMatcher.hasExactEpisode(release, episode: episode) { return true }
         guard allowPacks else { return false }
         let season = episode.seasonNumber
         // Never interpret a wrong single episode as a season pack.

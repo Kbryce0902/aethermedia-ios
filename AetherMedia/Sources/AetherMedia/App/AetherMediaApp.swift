@@ -3,18 +3,27 @@ import SwiftUI
 @main
 @MainActor
 public struct AetherMediaApp: App {
-    public init() {
-        // Apply global appearance defaults
-    }
-    
+    public init() {}
+
     public var body: some Scene {
         WindowGroup {
-            Group {
-                if ProcessInfo.processInfo.environment["AETHERMEDIA_UNIT_TESTING"] == "1" {
-                    Color.clear
-                } else { MainTabView() }
-            }
-                .preferredColorScheme(.dark) // Kodi replacement defaults to sleek dark glass aesthetic
+            root
+                .preferredColorScheme(.dark)
         }
+    }
+
+    @ViewBuilder
+    private var root: some View {
+        #if DEBUG && targetEnvironment(simulator)
+        if let profile = ProcessInfo.processInfo.environment["AETHERMEDIA_FLOW_PROFILE"].flatMap(UUID.init(uuidString:)) {
+            PlaybackFlowFixture(profile: profile)
+        } else if ProcessInfo.processInfo.environment["AETHERMEDIA_UNIT_TESTING"] == "1" {
+            Color.clear
+        } else {
+            MainTabView()
+        }
+        #else
+        MainTabView()
+        #endif
     }
 }

@@ -23,7 +23,7 @@ public final class ProviderManager: @unchecked Sendable {
         self.debridClient = debridClient
         self.preferences = preferences
         disabledIds = Set(preferences?.stringArray(forKey: "disabledProviderIds") ?? [])
-        self.providers = providers ?? [BuiltInTorrentioProvider(), SerenNativeProvider(), RedLightNativeProvider(), ManualMagnetProvider(), DebridCloudProvider(debridClient: debridClient)]
+        self.providers = providers ?? [BuiltInTorrentioProvider(), RedLightNativeProvider(), ManualMagnetProvider(), DebridCloudProvider(debridClient: debridClient)]
         self.providers.sort { $0.priority > $1.priority }
     }
     private func locked<T>(_ body: () -> T) -> T {

@@ -17,6 +17,8 @@ public protocol PersistenceServiceProtocol: Sendable {
     func saveProgress(_ progress: UserWatchProgress) async
     func getProgress(mediaItemId: String, episodeId: String?) async -> UserWatchProgress?
     func clearProgress(id: String) async
+    func rememberWatchContext(item: MediaItem, episodes: [Episode]) async
+    func loadContinueWatching() async -> [ContinueWatchingEntry]
     
     func loadSearchHistory() async -> [String]
     func addSearchQuery(_ query: String) async
@@ -33,6 +35,7 @@ public actor PersistenceService: PersistenceServiceProtocol {
     private var cachedWatchlist: [MediaItem]?
     private var cachedFavorites: [MediaItem]?
     private var cachedProgress: [UserWatchProgress]?
+    private var cachedWatchContexts: [String: WatchContext]?
     private var cachedHistory: [String]?
     
     public init(customStorageDirectory: URL? = nil) {
@@ -50,6 +53,7 @@ public actor PersistenceService: PersistenceServiceProtocol {
     private var watchlistURL: URL { storageDirectory.appendingPathComponent("watchlist.json") }
     private var favoritesURL: URL { storageDirectory.appendingPathComponent("favorites.json") }
     private var progressURL: URL { storageDirectory.appendingPathComponent("watch_progress.json") }
+    private var watchContextsURL: URL { storageDirectory.appendingPathComponent("watch_contexts.json") }
     private var historyURL: URL { storageDirectory.appendingPathComponent("search_history.json") }
     
     // MARK: - Watchlist
@@ -138,20 +142,35 @@ public actor PersistenceService: PersistenceServiceProtocol {
     }
     
     public func saveProgress(_ progress: UserWatchProgress) {
+        guard progress.positionSeconds.isFinite, progress.positionSeconds >= 0,
+              progress.durationSeconds.isFinite, progress.durationSeconds >= 0 else { return }
+        var progress = progress
+        if progress.isCompleted { progress.lastCompletedDate = progress.lastWatchedDate }
         var items = loadWatchProgress()
         if let index = items.firstIndex(where: { $0.id == progress.id }) {
-            items[index] = progress
+            let prior = items[index]
+            let completed = prior.lastCompletedDate ?? (prior.isCompleted ? prior.lastWatchedDate : nil)
+            if prior.lastWatchedDate > progress.lastWatchedDate {
+                // A delayed write from an older player must not rewind newer progress.
+                guard let completedAt = progress.lastCompletedDate, completedAt > (completed ?? .distantPast) else { return }
+                items[index].lastCompletedDate = completedAt
+            } else {
+                if let completed, completed > (progress.lastCompletedDate ?? .distantPast) {
+                    progress.lastCompletedDate = completed
+                }
+                items[index] = progress
+            }
         } else {
             items.insert(progress, at: 0)
         }
         items.sort { $0.lastWatchedDate > $1.lastWatchedDate }
-        // Keep most recent 50 entries
-        if items.count > 50 {
-            items = Array(items.prefix(50))
-        }
-        cachedProgress = items
         if let data = try? JSONEncoder().encode(items) {
-            try? data.write(to: progressURL, options: .atomic)
+            do {
+                try data.write(to: progressURL, options: .atomic)
+                cachedProgress = items
+            } catch {
+                // Keep the previous durable snapshot so a later checkpoint can retry.
+            }
         }
     }
     
@@ -167,6 +186,32 @@ public actor PersistenceService: PersistenceServiceProtocol {
         if let data = try? JSONEncoder().encode(items) {
             try? data.write(to: progressURL, options: .atomic)
         }
+    }
+
+    public func rememberWatchContext(item: MediaItem, episodes: [Episode]) {
+        var contexts = loadWatchContexts()
+        let prior = contexts[item.id]
+        var item = item
+        if item.movieCollection == nil { item.movieCollection = prior?.item.movieCollection }
+        let context = WatchContext(item: item, episodes: episodes.isEmpty ? prior?.episodes ?? [] : episodes)
+        guard context != prior else { return }
+        contexts[item.id] = context
+        if let data = try? JSONEncoder().encode(contexts),
+           (try? data.write(to: watchContextsURL, options: .atomic)) != nil {
+            cachedWatchContexts = contexts
+        }
+    }
+
+    public func loadContinueWatching() -> [ContinueWatchingEntry] {
+        ContinueWatching.entries(progress: loadWatchProgress(), contexts: loadWatchContexts())
+    }
+
+    private func loadWatchContexts() -> [String: WatchContext] {
+        if let cachedWatchContexts { return cachedWatchContexts }
+        let contexts = (try? Data(contentsOf: watchContextsURL))
+            .flatMap { try? JSONDecoder().decode([String: WatchContext].self, from: $0) } ?? [:]
+        cachedWatchContexts = contexts
+        return contexts
     }
     
     // MARK: - Search History

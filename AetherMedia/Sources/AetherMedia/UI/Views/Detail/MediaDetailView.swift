@@ -12,22 +12,43 @@ public struct MediaDetailView: View {
     @State private var isInWatchlist = false
     @State private var isFavorite = false
     @State private var watchProgress: UserWatchProgress?
-    @State private var showingSourceSheet = false
-    @State private var pendingStream: PlayableStream?
+    @State private var sourceRequest: SourceRequest?
+    @State private var pendingPlayback: PlaybackRequest?
     @State private var detailsError: String?
-    @State private var activeStream: PlayableStream?
+    @State private var activePlayback: PlaybackRequest?
+    @State private var chooseAnotherSource = false
+    @State private var watchedEpisodes: Set<String> = []
     
     private let providerManager: ProviderManager
     private let persistence: PersistenceServiceProtocol
+    private let metadata: StremioMetadataClient
+    private let onProgressSaved: (() async -> Void)?
+
+    private struct SourceRequest: Identifiable {
+        let id = UUID()
+        let episode: Episode?
+        let resumeSeconds: Double?
+    }
+    private struct PlaybackRequest: Identifiable {
+        var id: String { stream.id }
+        let stream: PlayableStream
+        let request: SourceRequest
+    }
     
     public init(
         mediaItem: MediaItem,
+        initialEpisode: Episode? = nil,
         providerManager: ProviderManager = .shared,
-        persistence: PersistenceServiceProtocol = PersistenceService.shared
+        persistence: PersistenceServiceProtocol = PersistenceService.shared,
+        metadata: StremioMetadataClient = .shared,
+        onProgressSaved: (() async -> Void)? = nil
     ) {
         self.mediaItem = mediaItem
         self.providerManager = providerManager
         self.persistence = persistence
+        self.metadata = metadata
+        self.onProgressSaved = onProgressSaved
+        _selectedEpisode = State(initialValue: initialEpisode)
     }
     
     public var body: some View {
@@ -65,8 +86,9 @@ public struct MediaDetailView: View {
                         systemImage: "play.fill",
                         variant: .prominentPlay
                     ) {
-                        showingSourceSheet = true
+                        findSources(for: selectedEpisode)
                     }
+                    .accessibilityIdentifier("find-streams")
                     .disabled((mediaItem.type == .tvShow || mediaItem.type == .anime) && selectedEpisode == nil)
                     
                     GlassButton(
@@ -116,17 +138,28 @@ public struct MediaDetailView: View {
         .task {
             await loadDetails()
         }
-        .sheet(isPresented: $showingSourceSheet, onDismiss: {
-            if let stream = pendingStream { activeStream = stream; pendingStream = nil }
-        }) {
-            SourceSelectionSheet(mediaItem: mediaItem, episode: selectedEpisode, providerManager: providerManager) { stream in
-                pendingStream = stream
-                showingSourceSheet = false
+        .sheet(item: $sourceRequest, onDismiss: {
+            activePlayback = pendingPlayback
+            pendingPlayback = nil
+        }) { request in
+            SourceSelectionSheet(mediaItem: mediaItem, episode: request.episode, providerManager: providerManager) { stream in
+                pendingPlayback = PlaybackRequest(stream: stream, request: request)
+                sourceRequest = nil
             }
         }
-        .fullScreenCover(item: $activeStream, onDismiss: { Task { await updateProgress() } }) { stream in
-            PlayerView(stream: stream, mediaItem: mediaItem, episode: selectedEpisode,
-                       resumeSeconds: watchProgress?.shouldResume == true ? watchProgress?.positionSeconds : nil)
+        .fullScreenCover(item: $activePlayback, onDismiss: {
+            Task {
+                await updateProgress()
+                await onProgressSaved?()
+                if chooseAnotherSource {
+                    chooseAnotherSource = false
+                    findSources(for: selectedEpisode)
+                }
+            }
+        }) { playback in
+            PlayerView(stream: playback.stream, mediaItem: mediaItem, episode: playback.request.episode,
+                       resumeSeconds: playback.request.resumeSeconds, persistence: persistence,
+                       onChooseAnotherSource: { chooseAnotherSource = true })
         }
     }
     
@@ -234,18 +267,15 @@ public struct MediaDetailView: View {
                             
                             Spacer()
                             
-                            Image(systemName: "play.circle.fill")
+                            Image(systemName: watchedEpisodes.contains(ep.id) ? "checkmark.circle.fill" : "play.circle.fill")
                                 .font(.title3)
                                 .foregroundColor(.accentColor)
+                                .accessibilityLabel(watchedEpisodes.contains(ep.id) ? "Watched" : "Play")
                         }
                         .padding(12)
                         .liquidGlass(style: .card, cornerRadius: 12)
                         .onTapGesture {
-                            selectedEpisode = ep
-                            Task {
-                                await updateProgress()
-                                showingSourceSheet = true
-                            }
+                            findSources(for: ep)
                         }
                     }
                 }
@@ -258,13 +288,33 @@ public struct MediaDetailView: View {
     
     private var playButtonTitle: String {
         if let progress = watchProgress, progress.shouldResume {
-            return "Resume (\(progress.formattedRemainingTime))"
+            if let episode = selectedEpisode { return "Resume \(episode.code)" }
+            return progress.formattedRemainingTime.isEmpty ? "Resume" : "Resume (\(progress.formattedRemainingTime))"
         }
         return selectedEpisode.map { "Find \($0.code) Streams" } ?? "Find Streams"
     }
     
     private func updateProgress() async {
-        watchProgress = await persistence.getProgress(mediaItemId: mediaItem.id, episodeId: selectedEpisode?.id)
+        let episodeID = selectedEpisode?.id
+        let history = await persistence.loadWatchProgress().filter { $0.mediaItemId == mediaItem.id }
+        guard !Task.isCancelled, episodeID == selectedEpisode?.id else { return }
+        watchProgress = history.first { $0.episodeId == episodeID }
+        watchedEpisodes = Set(history.filter(\.hasBeenWatched).compactMap(\.episodeId))
+    }
+
+    private func findSources(for episode: Episode?) {
+        selectedEpisode = episode
+        if let episode {
+            selectedSeason = details?.seasons.first { $0.seasonNumber == episode.seasonNumber }
+        }
+        Task {
+            await persistence.rememberWatchContext(item: mediaItem, episodes: details?.seasons.flatMap(\.episodes) ?? [])
+            let saved = await persistence.getProgress(mediaItemId: mediaItem.id, episodeId: episode?.id)
+            guard !Task.isCancelled, selectedEpisode?.id == episode?.id,
+                  sourceRequest == nil, activePlayback == nil else { return }
+            watchProgress = saved
+            sourceRequest = SourceRequest(episode: episode, resumeSeconds: saved?.shouldResume == true ? saved?.positionSeconds : nil)
+        }
     }
 
     private func loadDetails() async {
@@ -273,14 +323,17 @@ public struct MediaDetailView: View {
         detailsError = nil
         if mediaItem.type == .movie || mediaItem.type == .tvShow || mediaItem.type == .anime {
             do {
-                details = try await StremioMetadataClient.shared.details(for: mediaItem)
+                let loaded = try await metadata.details(for: mediaItem)
+                guard !Task.isCancelled else { return }
+                details = loaded
+                let episodes = loaded.seasons.flatMap(\.episodes)
+                await persistence.rememberWatchContext(item: mediaItem, episodes: episodes)
                 if mediaItem.type == .tvShow || mediaItem.type == .anime {
-                    let progress = (await persistence.loadWatchProgress()).filter { $0.mediaItemId == mediaItem.id && $0.shouldResume }
-                        .sorted { $0.lastWatchedDate > $1.lastWatchedDate }.first
-                    let seasons = details?.seasons ?? []
-                    selectedEpisode = seasons.flatMap(\.episodes).first { $0.id == progress?.episodeId }
-                        ?? seasons.first(where: { $0.seasonNumber > 0 })?.episodes.first ?? seasons.first?.episodes.first
-                    selectedSeason = seasons.first { $0.seasonNumber == selectedEpisode?.seasonNumber }
+                    let saved = await persistence.loadContinueWatching().first { $0.item.id == mediaItem.id }?.episode
+                    let preferred = selectedEpisode ?? saved
+                    selectedEpisode = episodes.first { $0.id == preferred?.id } ?? preferred
+                        ?? loaded.seasons.first(where: { $0.seasonNumber > 0 })?.episodes.first ?? episodes.first
+                    selectedSeason = loaded.seasons.first { $0.seasonNumber == selectedEpisode?.seasonNumber }
                     if selectedEpisode == nil { detailsError = "No episode metadata was returned. Try loading details again." }
                 }
             } catch {

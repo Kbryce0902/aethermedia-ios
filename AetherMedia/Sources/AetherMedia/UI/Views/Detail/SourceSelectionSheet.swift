@@ -18,7 +18,6 @@ public struct SourceSelectionSheet: View {
         case cached = "Cloud Ready"
         case res4K = "4K UHD"
         case res1080p = "1080p"
-        case seren = "Seren Native"
         case redlight = "Red Light"
     }
     
@@ -153,7 +152,6 @@ public struct SourceSelectionSheet: View {
             return model.sources.filter { $0.resolution == .res4K }
         case .res1080p:
             return model.sources.filter { $0.resolution == .res1080p }
-        case .seren: return model.sources.filter { $0.providerId == "native.seren" }
         case .redlight: return model.sources.filter { $0.providerId == "native.redlight" }
         }
     }

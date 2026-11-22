@@ -70,7 +70,6 @@ public struct SettingsView: View {
                 Section {
                     NavigationLink("Red Light", destination: RedLightBrowserView())
                     NavigationLink("Red Light Settings", destination: RedLightSettingsView())
-                    NavigationLink("Native Source Settings", destination: NativeSourceSettingsView())
                     Text("Red Light searches its native source services on the iPhone. Kodi Python scraper packs require a separate compatibility layer.").font(.footnote).foregroundStyle(.secondary)
                 }
 
@@ -107,9 +106,9 @@ public struct SettingsView: View {
                             .foregroundColor(.secondary)
                     }
                     HStack {
-                        Text("Seren / Red Light")
+                        Text("Red Light")
                         Spacer()
-                        Text("Native source modes")
+                        Text("Source services")
                             .foregroundColor(.secondary)
                     }
                 }

@@ -10,8 +10,16 @@ struct RedLightBrowserView: View {
     @State private var error: String?
     @State private var loading = false
     @State private var selected: MediaItem?
-    private let metadata = StremioMetadataClient.shared
-    private let sourceManager = ProviderManager(providers: [RedLightNativeProvider()], preferences: nil)
+    private let metadata: StremioMetadataClient
+    private let sourceManager: ProviderManager
+    private let persistence: PersistenceServiceProtocol
+
+    init(metadata: StremioMetadataClient = .shared, sourceManager: ProviderManager? = nil,
+         persistence: PersistenceServiceProtocol = PersistenceService.shared) {
+        self.metadata = metadata
+        self.sourceManager = sourceManager ?? ProviderManager(providers: [RedLightNativeProvider()], preferences: nil)
+        self.persistence = persistence
+    }
     var body: some View {
         List {
             Section {
@@ -37,7 +45,7 @@ struct RedLightBrowserView: View {
             }
         }
         .navigationDestination(item: $selected) { item in
-            MediaDetailView(mediaItem: item, providerManager: sourceManager)
+            MediaDetailView(mediaItem: item, providerManager: sourceManager, persistence: persistence, metadata: metadata)
         }
     }
     private func titleSection(_ title: String, items: [MediaItem]) -> some View {

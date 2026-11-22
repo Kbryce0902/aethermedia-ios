@@ -5,10 +5,9 @@ final class ProviderManagerTests: XCTestCase {
     private func manager(_ providers: [any MediaProviderProtocol]) -> ProviderManager {
         ProviderManager(debridClient: MockRealDebridClient(), providers: providers, preferences: nil)
     }
-    func testDefaultRegistryHasNativeAddonProviders() {
+    func testDefaultRegistryKeepsRedLightAndExistingProviders() {
         let providers = ProviderManager(debridClient: MockRealDebridClient(), preferences: nil).allProviders()
-        XCTAssertEqual(providers.count, 5)
-        XCTAssertEqual(providers.first { $0.id == "native.seren" }?.isAvailable, true)
+        XCTAssertEqual(Set(providers.map(\.id)), ["native.redlight", "builtin.torrentio", "builtin.magnet", "builtin.debrid.cloud"])
         XCTAssertEqual(providers.first { $0.id == "native.redlight" }?.isEnabled, true)
     }
     func testPartialProviderFailureKeepsResultsAndDeduplicates() async throws {

@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import UIKit
 import VLCKit
@@ -8,121 +9,287 @@ public struct PlaybackTrack: Identifiable, Equatable {
     public let selected: Bool
 }
 
-/// Real VideoLAN decoder for Matroska and formats outside AVPlayer's support.
+/// Owns VideoLAN playback, including the asynchronous duration, seek and drawable lifecycle.
 @MainActor
 public final class ExtendedPlaybackController: NSObject, ObservableObject, VLCMediaPlayerDelegate {
-    public let videoView = UIView()
+    private let surface = VLCVideoSurface()
+    public var videoView: UIView { surface }
     @Published public private(set) var state: PlaybackState = .loading
     @Published public private(set) var currentSeconds: Double = 0
     @Published public private(set) var durationSeconds: Double = 0
+    @Published public private(set) var canSeek = false
+    @Published public private(set) var isSeeking = false
+    @Published public private(set) var controlMessage: String?
     @Published public private(set) var audioTracks: [PlaybackTrack] = []
     @Published public private(set) var subtitleTracks: [PlaybackTrack] = []
+
     public var onStateChange: ((PlaybackState) -> Void)?
     public var onTimeUpdate: ((Double, Double) -> Void)?
+
     private let owner = VLCPlaybackOwner()
     private var player: VLCMediaPlayer { owner.player }
-    private var pendingResume: Double?
+    private var resumeSeconds: Double?
+    private var seekTask: Task<Void, Never>?
+    private var pendingSeek: Double?
+    private var wasRestoring = false
+    private var seekDeadline: Date?
+    private var wantsPlayback = false
+    private var started = false
     private var stopped = false
     private var didPlay = false
+
     public var hasVideoOutput: Bool { player.hasVideoOut }
+    var isRestoringPosition: Bool { resumeSeconds != nil || wasRestoring }
 
     public init(stream: PlayableStream, resumeSeconds: Double? = nil) {
-        pendingResume = resumeSeconds
+        self.resumeSeconds = resumeSeconds.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
         super.init()
-        videoView.frame = UIScreen.main.bounds
-        videoView.backgroundColor = .black
-        videoView.clipsToBounds = true
-        player.timeChangeUpdateInterval = 0.1
+        surface.backgroundColor = .black
+        surface.clipsToBounds = true
+        surface.onLayoutInWindow = { [weak self] in self?.startWhenAttached() }
+        player.timeChangeUpdateInterval = 0.15
         player.minimalTimePeriod = 100_000
         player.delegate = self
-        player.drawable = videoView
-        guard let media = VLCMedia(url: stream.streamURL) else {
-            state = .failed("The extended player could not open this media URL.")
+        if let media = VLCMedia(url: stream.streamURL) {
+            media.addOption(":network-caching=1500")
+            player.media = media
+        }
+    }
+
+    public func play() {
+        guard !stopped, !state.isTerminal else { return }
+        wantsPlayback = true
+        if started {
+            player.play()
+        } else {
+            startWhenAttached()
+        }
+    }
+
+    private func startWhenAttached() {
+        guard wantsPlayback, !started, !stopped, !state.isTerminal,
+              surface.window != nil, !surface.bounds.isEmpty else { return }
+        guard player.media != nil else {
+            setState(.failed("VideoLAN could not open the stream URL."))
             return
         }
-        media.addOption(":network-caching=1500")
-        player.media = media
-    }
-    public func play() {
-        guard !stopped else { return }
-        guard player.media != nil else { setState(.failed("The extended player could not open this media URL.")); return }
+        started = true
+        player.drawable = surface
         player.play()
     }
-    public func pause() { player.pause(); setState(.paused) }
-    public func togglePlayPause() { state == .playing ? pause() : play() }
-    public func seek(to seconds: Double) {
-        guard !stopped, seconds.isFinite, durationSeconds > 0 else { return }
-        let clamped = min(max(0, seconds), max(0, durationSeconds - 0.1))
-        player.time = VLCTime(int: Int32(min(clamped * 1000, Double(Int32.max))))
+
+    public func pause() {
+        guard !stopped, !state.isTerminal else { return }
+        if started && didPlay && !player.canPause {
+            controlMessage = "This stream does not support pausing."
+            return
+        }
+        wantsPlayback = false
+        if started { player.pause() }
+        setState(.paused)
+        updateTimeline()
     }
+
+    public func togglePlayPause() {
+        if wantsPlayback { pause() } else { play() }
+    }
+
+    public func seek(to seconds: Double) {
+        guard !stopped, !state.isTerminal, seconds.isFinite, !isRestoringPosition else { return }
+        guard canSeek else {
+            controlMessage = "This stream does not offer a seekable timeline."
+            return
+        }
+        requestSeek(seconds, restoring: false)
+    }
+
+    private func requestSeek(_ seconds: Double, restoring: Bool) {
+        let target = min(max(0, seconds), max(0, durationSeconds - 0.25))
+        seekTask?.cancel()
+        pendingSeek = target
+        wasRestoring = restoring
+        isSeeking = true
+        controlMessage = nil
+        seekDeadline = Date().addingTimeInterval(6)
+        player.time = VLCTime(number: NSNumber(value: Int64(target * 1_000)))
+        // VLCKit's normal time notifications stop when paused. Confirm the new clock
+        // ourselves so a seek while paused updates both the slider and saved progress.
+        seekTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self, self.pendingSeek != nil, !self.stopped else { return }
+                self.updateTimeline()
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+        }
+    }
+
     public func selectAudio(id: String) {
         player.audioTracks.first { $0.trackId == id }?.isSelectedExclusively = true
         refreshTracks()
     }
+
     public func selectSubtitle(id: String?) {
         if let id { player.textTracks.first { $0.trackId == id }?.isSelectedExclusively = true }
         else { player.deselectAllTextTracks() }
         refreshTracks()
     }
+
     public func stop() {
         guard !stopped else { return }
         stopped = true
+        seekTask?.cancel()
         player.delegate = nil
         player.stop()
         player.drawable = nil
+        surface.onLayoutInWindow = nil
         onStateChange = nil
         onTimeUpdate = nil
     }
+
     private func setState(_ value: PlaybackState) {
-        guard !stopped else { return }
+        guard !stopped, !state.isTerminal, state != value else { return }
         state = value
         onStateChange?(value)
     }
+
     private func refreshTracks() {
-        audioTracks = player.audioTracks.map { PlaybackTrack(id: $0.trackId, name: $0.trackName, selected: $0.isSelected) }
-        subtitleTracks = player.textTracks.map { PlaybackTrack(id: $0.trackId, name: $0.trackName, selected: $0.isSelected) }
+        let audio = player.audioTracks.map { PlaybackTrack(id: $0.trackId, name: $0.trackName, selected: $0.isSelected) }
+        let subtitles = player.textTracks.map { PlaybackTrack(id: $0.trackId, name: $0.trackName, selected: $0.isSelected) }
+        if audioTracks != audio { audioTracks = audio }
+        if subtitleTracks != subtitles { subtitleTracks = subtitles }
     }
-    private func updateTime() {
-        guard !stopped else { return }
-        let total = Double(player.media?.length.intValue ?? 0) / 1000
-        let current = Double(player.time.intValue) / 1000
-        if total > 0 { durationSeconds = total }
-        if current >= 0 { currentSeconds = current }
-        if let resume = pendingResume, durationSeconds > 0 {
-            pendingResume = nil
-            seek(to: resume)
+
+    private func updateTimeline() {
+        guard !stopped, !state.isTerminal else { return }
+        if durationSeconds == 0, let length = player.media?.length.value?.doubleValue, length > 0 {
+            durationSeconds = length / 1_000
         }
-        refreshTracks()
-        if durationSeconds > 0 { onTimeUpdate?(currentSeconds, durationSeconds) }
+        let seekable = durationSeconds > 0 && player.isSeekable
+        if seekable != canSeek { canSeek = seekable }
+
+        if let resumeSeconds, didPlay, canSeek {
+            self.resumeSeconds = nil
+            requestSeek(resumeSeconds, restoring: true)
+            return
+        }
+        guard let time = player.time.value?.doubleValue, time.isFinite, time >= 0 else {
+            expireSeekIfNeeded()
+            return
+        }
+        let current = time / 1_000
+        if let target = pendingSeek {
+            if abs(current - target) > 0.65 {
+                expireSeekIfNeeded()
+                return
+            }
+            clearSeek()
+        }
+        guard resumeSeconds == nil else { return }
+        if current > 0 || currentSeconds == 0 || player.state == .paused || player.isPlaying {
+            currentSeconds = current
+        }
+        if didPlay { onTimeUpdate?(currentSeconds, durationSeconds) }
     }
+
+    private func clearSeek() {
+        pendingSeek = nil
+        seekDeadline = nil
+        isSeeking = false
+        wasRestoring = false
+        seekTask?.cancel()
+        seekTask = nil
+    }
+
+    private func expireSeekIfNeeded() {
+        guard let deadline = seekDeadline, Date() >= deadline else { return }
+        let wasRestoring = wasRestoring
+        clearSeek()
+        if wasRestoring {
+            setState(.failed("This source could not seek to your saved position."))
+        } else {
+            controlMessage = "This source did not respond to the seek."
+        }
+    }
+
+    nonisolated public func mediaPlayerLengthChanged(_ length: Int64) {
+        Task { @MainActor [weak self] in
+            guard let self, !self.stopped, !self.state.isTerminal, length > 0 else { return }
+            self.durationSeconds = Double(length) / 1_000
+            self.updateTimeline()
+        }
+    }
+
     nonisolated public func mediaPlayerStateChanged(_ newState: VLCMediaPlayerState) {
         Task { @MainActor [weak self] in
-            guard let self, !self.stopped else { return }
+            guard let self, !self.stopped, !self.state.isTerminal else { return }
             switch newState {
-            case .opening: self.setState(.loading)
-            case .playing: self.didPlay = true; self.updateTime(); self.setState(.playing)
-            case .paused: self.updateTime(); self.setState(.paused)
-            case .error: self.setState(.failed("The extended player could not open this stream. It may be unavailable or expired; find streams again or select another source."))
+            case .opening:
+                if self.wantsPlayback { self.setState(.loading) }
+            case .playing:
+                self.didPlay = true
+                if !self.wantsPlayback {
+                    self.player.pause()
+                    return
+                }
+                self.updateTimeline()
+                self.refreshTracks()
+                self.setState(.playing)
+            case .paused:
+                self.updateTimeline()
+                self.setState(.paused)
+            case .error:
+                self.setState(.failed("VideoLAN could not read or decode this stream. The link may have expired, or the file may use an unsupported format."))
+            case .stopping:
+                self.updateTimeline()
             case .stopped:
-                if self.didPlay && self.durationSeconds > 0 && self.currentSeconds >= self.durationSeconds - 1.5 { self.setState(.completed) }
-            default: break
+                // This VLCKit build reports EOF as Stopped. Explicit stops remove
+                // the delegate first. A stop well before the end is a failure.
+                let nearEnd = self.durationSeconds > 0 && self.currentSeconds >= self.durationSeconds - 1
+                if self.didPlay && self.wantsPlayback && self.pendingSeek == nil && nearEnd && self.currentSeconds > 0 {
+                    self.setState(.completed)
+                } else if self.started {
+                    self.setState(.failed("The stream stopped before playback could finish."))
+                }
+            default:
+                break
             }
         }
     }
+
     nonisolated public func mediaPlayerTimeChanged(_ notification: Notification) {
-        Task { @MainActor [weak self] in self?.updateTime() }
+        Task { @MainActor [weak self] in self?.updateTimeline() }
     }
+
     nonisolated public func mediaPlayerBufferingChanged(_ progress: Float) {
         Task { @MainActor [weak self] in
-            guard let self, !self.stopped, self.state != .paused else { return }
+            guard let self, !self.stopped, self.wantsPlayback, !self.state.isTerminal else { return }
             if progress < 1 { self.setState(.buffering) }
             else if self.player.isPlaying { self.setState(.playing) }
         }
     }
 }
 
-/// Ensures decoder teardown does not read main-actor @Published properties in deinit.
+@MainActor
+private final class VLCVideoSurface: UIView {
+    var onLayoutInWindow: (() -> Void)?
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil { onLayoutInWindow?() }
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if window != nil { onLayoutInWindow?() }
+    }
+}
+
+/// Ensures decoder teardown does not read main-actor state in deinit.
 private final class VLCPlaybackOwner {
     let player = VLCMediaPlayer()
-    deinit { player.delegate = nil; player.stop(); player.drawable = nil }
+    deinit {
+        player.delegate = nil
+        player.stop()
+        player.drawable = nil
+    }
 }

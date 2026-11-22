@@ -15,6 +15,9 @@ scheme=ET.parse(ROOT/'AetherMedia.xcodeproj/xcshareddata/xcschemes/AetherMedia.x
 check('com.apple.product-type.application' in project,'Xcode iOS app target exists')
 check('com.apple.product-type.bundle.unit-test' in project,'Xcode unit-test target exists')
 check(bool(scheme.find('TestAction/Testables/TestableReference') is not None),'shared scheme includes tests')
+flow_scheme=ET.parse(ROOT/'AetherMedia.xcodeproj/xcshareddata/xcschemes/AetherMediaPlaybackFlow.xcscheme').getroot()
+check(flow_scheme.find('TestAction/Testables/TestableReference/BuildableReference').get('BlueprintName')=='AetherMediaUITests',
+      'playback flow scheme runs the app UI tests')
 objects=set(re.findall(r'^([A-F0-9]{24}) =',project,re.M))
 refs=set(re.findall(r'(?<![A-F0-9])[A-F0-9]{24}(?![A-F0-9])',project))
 check(refs<=objects,'all project object references resolve')

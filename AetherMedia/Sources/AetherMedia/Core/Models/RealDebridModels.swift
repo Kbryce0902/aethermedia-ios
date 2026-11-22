@@ -121,7 +121,7 @@ public struct RDTorrentInfo: Codable, Sendable {
             if let season, let episode {
                 let target = Episode(id: "selection", seasonNumber: season, episodeNumber: episode, title: "")
                 if file.path.range(of: "(?i)s[0-9]{1,2}e[0-9]{1,3}|[0-9]{1,2}x[0-9]{1,3}", options: .regularExpression) != nil,
-                   !NativeReleaseMatcher.hasExactEpisode(file.path, episode: target) {
+                   !EpisodeReleaseMatcher.hasExactEpisode(file.path, episode: target) {
                     throw RealDebridError.debridLinkResolutionFailed("The source file hint points to a different episode. Choose the exact file in Debrid Cloud.")
                 }
             }
@@ -130,7 +130,14 @@ public struct RDTorrentInfo: Codable, Sendable {
         if let fileName, !fileName.isEmpty {
             let hint = normalize(fileName)
             let exact = videos.filter { normalize($0.path) == hint }
-            let matches = exact.isEmpty ? videos.filter { normalize($0.path).split(separator: "/").last == hint.split(separator: "/").last } : exact
+            let basename = (hint as NSString).lastPathComponent
+            let named = exact.isEmpty ? videos.filter { (normalize($0.path) as NSString).lastPathComponent == basename } : exact
+            // Some providers send a release filename without the video extension.
+            // Accept only a unique exact stem, never a partial name or an arbitrary file index.
+            let matches = named.isEmpty ? videos.filter {
+                let file = (normalize($0.path) as NSString).lastPathComponent
+                return (file as NSString).deletingPathExtension == basename
+            } : named
             guard matches.count == 1, let file = matches.first else {
                 throw RealDebridError.debridLinkResolutionFailed("The source filename does not uniquely match a video in this torrent. Choose the exact file in Debrid Cloud.")
             }
@@ -145,7 +152,7 @@ public struct RDTorrentInfo: Codable, Sendable {
         if let season, let episode {
             let target = Episode(id: "selection", seasonNumber: season, episodeNumber: episode, title: "")
             let candidates = videos.filter {
-                NativeReleaseMatcher.hasExactEpisode($0.path, episode: target)
+                EpisodeReleaseMatcher.hasExactEpisode($0.path, episode: target)
                     && $0.path.range(of: "(?i)(?:^|[/ ._-])(?:sample|trailer|extras?)(?:[/ ._-]|$)", options: .regularExpression) == nil
             }
             guard candidates.count == 1, let file = candidates.first else {
@@ -185,10 +192,7 @@ public struct RDTorrentFile: Identifiable, Codable, Sendable {
     public var isSelected: Bool { selected == 1 }
     
     public var isVideo: Bool {
-        let lower = path.lowercased()
-        return lower.hasSuffix(".mp4") || lower.hasSuffix(".mkv") || lower.hasSuffix(".m4v") ||
-               lower.hasSuffix(".avi") || lower.hasSuffix(".mov") || lower.hasSuffix(".webm") ||
-               lower.hasSuffix(".ts") || lower.hasSuffix(".m2ts") || lower.hasSuffix(".mpg") || lower.hasSuffix(".mpeg")
+        FormatSupportEvaluator.videoExtensions.contains((path as NSString).pathExtension.lowercased())
     }
 }
 

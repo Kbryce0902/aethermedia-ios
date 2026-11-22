@@ -67,10 +67,98 @@ final class PersistenceTests: XCTestCase {
         XCTAssertNotNil(loaded)
         XCTAssertEqual(loaded?.positionSeconds, 1200)
         
-        // Test near completion threshold (> 92%)
+        // A partial stop near the end remains resumable until the player reports completion.
         var completedProgress = progress
-        completedProgress.positionSeconds = 8000 // > 95%
+        completedProgress.positionSeconds = 8000
+        XCTAssertTrue(completedProgress.shouldResume)
+        completedProgress.isCompleted = true
         XCTAssertFalse(completedProgress.shouldResume)
+    }
+
+    func testLegacyProgressAndSelectedEpisodeSurviveOpeningTheStoreAgain() async throws {
+        let legacy = """
+        [{"mediaItemId":"tt100","mediaTitle":"Fixture Show","mediaType":"TV Show",
+          "episodeId":"tt100:2:3","episodeCode":"S02E03","episodeTitle":"Third",
+          "positionSeconds":9,"durationSeconds":50,"lastWatchedDate":0,"isCompleted":false}]
+        """
+        try Data(legacy.utf8).write(to: tempURL.appendingPathComponent("watch_progress.json"))
+        let reopened = PersistenceService(customStorageDirectory: tempURL)
+        let entries = await reopened.loadContinueWatching()
+        XCTAssertEqual(entries.first?.episode?.id, "tt100:2:3")
+        XCTAssertEqual(entries.first?.episode?.seasonNumber, 2)
+        XCTAssertEqual(entries.first?.progress?.positionSeconds, 9)
+    }
+
+    func testCompletedEpisodeFindsNextAiredUnwatchedEpisodeAcrossSeasonsAfterRestart() async {
+        let show = MediaItem(id: "tt100", title: "Fixture Series", releaseYear: 2020, type: .tvShow, imdbId: "tt100")
+        func ep(_ season: Int, _ episode: Int, airDate: String = "2020-05-27") -> Episode {
+            Episode(id: "\(show.id):\(season):\(episode)", seasonNumber: season, episodeNumber: episode,
+                    title: "Episode \(episode)", airDate: airDate)
+        }
+        let earlier = ep(1, 1), ending = ep(1, 2), alreadyWatched = ep(2, 1)
+        let unaired = ep(2, 2, airDate: "2099-06-01"), next = ep(2, 3)
+        await persistence.rememberWatchContext(item: show, episodes: [next, unaired, earlier, alreadyWatched, ending])
+        await persistence.saveProgress(record(for: show, episode: earlier, at: 5, completed: false))
+        await persistence.saveProgress(record(for: show, episode: alreadyWatched, at: 8, completed: true))
+        await persistence.saveProgress(record(for: show, episode: ending, at: 10, completed: true))
+
+        let reopened = PersistenceService(customStorageDirectory: tempURL)
+        let entries = await reopened.loadContinueWatching()
+        XCTAssertEqual(entries.count, 1)
+        XCTAssertEqual(entries.first?.item.imdbId, show.imdbId)
+        XCTAssertEqual(entries.first?.episode?.id, next.id)
+        XCTAssertEqual(entries.first?.subtitle, "Up Next · S02E03")
+        let completed = await reopened.getProgress(mediaItemId: show.id, episodeId: ending.id)
+        XCTAssertTrue(completed?.hasBeenWatched == true)
+
+        await reopened.saveProgress(record(for: show, episode: next, at: 11, completed: true))
+        let reopenedAgain = PersistenceService(customStorageDirectory: tempURL)
+        let onlyUnaired = await reopenedAgain.loadContinueWatching()
+        XCTAssertTrue(onlyUnaired.isEmpty)
+    }
+
+    func testMovieCollectionAdvancesInKnownOrderAndStandaloneCompletionKeepsHistory() async {
+        let first = MediaItem(id: "first", title: "First")
+        let second = MediaItem(id: "second", title: "Second")
+        let third = MediaItem(id: "third", title: "Third")
+        var context = first
+        context.movieCollection = OrderedMovieCollection(id: "collection", movies: [first, second, third])
+        let standalone = MediaItem(id: "standalone", title: "Standalone")
+        await persistence.rememberWatchContext(item: context, episodes: [])
+        await persistence.saveProgress(record(for: standalone, at: 1, completed: true))
+        await persistence.saveProgress(record(for: second, at: 2, completed: true))
+        await persistence.saveProgress(record(for: first, at: 3, completed: true))
+
+        let reopened = PersistenceService(customStorageDirectory: tempURL)
+        let entries = await reopened.loadContinueWatching()
+        XCTAssertEqual(entries.map(\.item.id), [third.id])
+        XCTAssertEqual(entries.first?.item.movieCollection?.id, "collection")
+        let watched = await reopened.getProgress(mediaItemId: standalone.id, episodeId: nil)
+        XCTAssertTrue(watched?.isCompleted == true)
+        await reopened.saveProgress(record(for: third, at: 4, completed: true))
+        let cleared = await reopened.loadContinueWatching()
+        XCTAssertTrue(cleared.isEmpty)
+        let history = await reopened.loadWatchProgress()
+        XCTAssertEqual(history.count, 4)
+    }
+
+    func testRewatchPreservesCompletionAndIgnoresAnOlderCheckpoint() async {
+        let movie = MediaItem(id: "movie", title: "Fixture")
+        await persistence.saveProgress(record(for: movie, at: 5, completed: true))
+        await persistence.saveProgress(record(for: movie, at: 10, completed: false))
+        await persistence.saveProgress(record(for: movie, at: 3, completed: false))
+        let reopened = PersistenceService(customStorageDirectory: tempURL)
+        let saved = await reopened.getProgress(mediaItemId: movie.id, episodeId: nil)
+        XCTAssertEqual(saved?.lastWatchedDate, Date(timeIntervalSinceReferenceDate: 10))
+        XCTAssertEqual(saved?.lastCompletedDate, Date(timeIntervalSinceReferenceDate: 5))
+        XCTAssertTrue(saved?.shouldResume == true)
+    }
+
+    private func record(for item: MediaItem, episode: Episode? = nil, at: TimeInterval, completed: Bool) -> UserWatchProgress {
+        UserWatchProgress(mediaItemId: item.id, mediaTitle: item.title, mediaType: item.type,
+            episodeId: episode?.id, episodeCode: episode?.code, episodeTitle: episode?.title,
+            positionSeconds: completed ? 100 : 9, durationSeconds: 100,
+            lastWatchedDate: Date(timeIntervalSinceReferenceDate: at), isCompleted: completed, episode: episode)
     }
     
     func testSearchHistoryCap() async {

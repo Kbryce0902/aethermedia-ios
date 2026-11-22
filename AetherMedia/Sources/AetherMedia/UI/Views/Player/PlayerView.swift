@@ -1,6 +1,6 @@
+import AVKit
 import SwiftUI
 import UIKit
-import AVKit
 
 @MainActor
 public struct PlayerView: View {
@@ -8,46 +8,99 @@ public struct PlayerView: View {
     public let mediaItem: MediaItem
     public let episode: Episode?
     public let resumeSeconds: Double?
+
     @Environment(\.dismiss) private var dismiss
-    @ObservedObject private var playbackEngine: PlaybackEngine
+    @Environment(\.scenePhase) private var scenePhase
+    @StateObject private var playbackEngine: PlaybackEngine
+    @State private var closing = false
+    private let onChooseAnotherSource: (() -> Void)?
+
     public init(stream: PlayableStream, mediaItem: MediaItem, episode: Episode? = nil,
-                resumeSeconds: Double? = nil, playbackEngine: PlaybackEngine? = nil) {
+                resumeSeconds: Double? = nil, playbackEngine: PlaybackEngine? = nil,
+                persistence: PersistenceServiceProtocol = PersistenceService.shared,
+                onChooseAnotherSource: (() -> Void)? = nil) {
         self.stream = stream
         self.mediaItem = mediaItem
         self.episode = episode
         self.resumeSeconds = resumeSeconds
-        self.playbackEngine = playbackEngine ?? .shared
+        self.onChooseAnotherSource = onChooseAnotherSource
+        _playbackEngine = StateObject(wrappedValue: playbackEngine ?? PlaybackEngine(persistence: persistence))
     }
+
     public var body: some View {
         ZStack(alignment: .topLeading) {
             Color.black.ignoresSafeArea()
-            if let controller = playbackEngine.extendedController {
-                ExtendedVideoPlayer(controller: controller).ignoresSafeArea()
-            } else if let player = playbackEngine.player {
-                NativeVideoPlayer(player: player).ignoresSafeArea()
-            }
+            playbackSurface
             if case .failed(let message) = playbackEngine.state {
-                VStack(spacing: 16) {
-                    Image(systemName: "exclamationmark.triangle").font(.largeTitle)
-                    Text(message).multilineTextAlignment(.center)
-                    Button("Close Player") { dismiss() }.buttonStyle(.borderedProminent)
-                }.padding(32).frame(maxWidth: .infinity, maxHeight: .infinity)
+                endPanel(symbol: "exclamationmark.triangle", message: message,
+                         button: onChooseAnotherSource == nil ? "Close Player" : "Choose Another Source") {
+                    close(chooseAnother: onChooseAnotherSource != nil)
+                }
+                .accessibilityIdentifier("playback-failure")
+            } else if playbackEngine.state == .completed {
+                endPanel(symbol: "checkmark.circle", message: "Watched", button: "Done") { close() }
+                .accessibilityIdentifier("playback-completed")
             } else if playbackEngine.state == .loading || playbackEngine.state == .buffering {
-                ProgressView("Loading stream…").tint(.white).frame(maxWidth: .infinity, maxHeight: .infinity).allowsHitTesting(false)
+                ProgressView("Loading stream…")
+                    .tint(.white)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .allowsHitTesting(false)
             }
-            Button { dismiss() } label: {
-                Image(systemName: "xmark").font(.headline).padding(14).background(.ultraThinMaterial).clipShape(Circle())
-            }.accessibilityLabel("Close player").padding(16)
+
+            Button { close() } label: {
+                Image(systemName: "xmark").font(.headline).padding(14)
+                    .background(.ultraThinMaterial).clipShape(Circle())
+            }
+            .accessibilityLabel("Close player")
+            .accessibilityIdentifier("close-player")
+            .padding(16)
         }
         .foregroundStyle(.white)
-        .onAppear { playbackEngine.loadAndPlay(stream: stream, mediaItem: mediaItem, episode: episode, startAtSeconds: resumeSeconds) }
+        .onAppear {
+            playbackEngine.loadAndPlay(stream: stream, mediaItem: mediaItem, episode: episode, startAtSeconds: resumeSeconds)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { playbackEngine.checkpointBeforeSuspension() }
+        }
         .onDisappear { playbackEngine.cleanupPlayer() }
+    }
+
+    @ViewBuilder
+    private var playbackSurface: some View {
+        if let controller = playbackEngine.extendedController {
+            ExtendedVideoPlayer(controller: controller).id(ObjectIdentifier(controller))
+        } else if let player = playbackEngine.player {
+            NativeVideoPlayer(player: player).ignoresSafeArea()
+        }
+    }
+
+    private func endPanel(symbol: String, message: String, button: String, action: @escaping () -> Void) -> some View {
+        VStack(spacing: 16) {
+            Image(systemName: symbol).font(.largeTitle).accessibilityHidden(true)
+            Text(message).multilineTextAlignment(.center)
+            Button(button, action: action).buttonStyle(.borderedProminent)
+        }
+        .padding(32)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color.black.opacity(0.90).ignoresSafeArea())
+    }
+
+    private func close(chooseAnother: Bool = false) {
+        guard !closing else { return }
+        closing = true
+        playbackEngine.cleanupPlayer()
+        Task {
+            await playbackEngine.waitForProgressWrites()
+            if chooseAnother { onChooseAnotherSource?() }
+            dismiss()
+        }
     }
 }
 
-/// System controls provide working scrub, volume, audio/subtitle selection, AirPlay and PiP.
+/// System controls retain scrubbing, media selection, AirPlay and PiP for AVPlayer.
 private struct NativeVideoPlayer: UIViewControllerRepresentable {
     let player: AVPlayer
+
     func makeUIViewController(context: Context) -> AVPlayerViewController {
         let controller = AVPlayerViewController()
         controller.player = player
@@ -56,8 +109,12 @@ private struct NativeVideoPlayer: UIViewControllerRepresentable {
         controller.canStartPictureInPictureAutomaticallyFromInline = true
         return controller
     }
+
     func updateUIViewController(_ controller: AVPlayerViewController, context: Context) {
         if controller.player !== player { controller.player = player }
     }
-    static func dismantleUIViewController(_ controller: AVPlayerViewController, coordinator: ()) { controller.player = nil }
+
+    static func dismantleUIViewController(_ controller: AVPlayerViewController, coordinator: ()) {
+        controller.player = nil
+    }
 }

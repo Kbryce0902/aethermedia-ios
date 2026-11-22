@@ -23,7 +23,7 @@ ID-scoped lookups accept yearless episode releases while rejecting explicit conf
 
 ## Compatibility boundary
 
-This is a native source-services integration, not the Kodi Python add-on runtime. Kodi ZIP installation, Coco/Gears external scraper modules, Diggz skins, Red Light's account/list/sync menus, Easynews/NZB/local folders and non-RD account integrations are not implemented. The app does not claim full Kodi Red Light parity. Seren remains the separate YTS/EZTV adapter. The combined Cinemeta & Torrentio provider supplies metadata and its own streams; disabling it can remove the ordinary catalogue.
+This is a native source-services integration, not the Kodi Python add-on runtime. Kodi ZIP installation, Coco/Gears external scraper modules, Diggz skins, Red Light's account/list/sync menus, Easynews/NZB/local folders and non-RD account integrations are not implemented. The app does not claim full Kodi Red Light parity. The combined Cinemeta & Torrentio provider supplies metadata and its own streams; disabling it can remove the ordinary catalogue.
 
 ## Primary references and verification
 
@@ -34,3 +34,5 @@ SHA256: 3556c1c7896f2940ee673a89fbf4f38cea8a598e7322dcc46ef55bf06095db1f.
 Reviewed modules: apis/{comet,mediafusion,torrentio,zilean,torz,piratebay,torrentdownloads,animetosho,nyaa,aiostreams}_api.py; modules/native_torrents.py; scrapers/aiostreams.py and external.py. No upstream Python code, artwork, metadata API keys or account configuration is bundled in AetherMedia. HTTP clients are independently written Swift.
 
 A real public-network preflight with Blender's Creative Commons Big Buck Bunny returned candidates from Comet, MediaFusion, Torz, Torrentio, APIBay and Torrent Downloads; Zilean returned an empty list. This was a desktop/container protocol check, not an iPhone or playback test. The public build separately runs the actual Swift source client against that fixture and uploads a sanitized counts-only report. Isolated tests cover endpoint contracts, matching, partial errors, RSS/JSON decoding, credentials, cancellation and pack selection. Build40242234176/source2be86e7d8c53ac1caae9048dc366d655bcdead9d passed99 active core tests,112 active iOS tests, the device archive and IPA inspection. The separate production Swift real-network check accepted121 source entries: Comet81, MediaFusion25, PirateBay4, Torrentio7, Torz4; Zilean0 and Torrent Downloads invalid RSS on that runner. These are entries before cross-service/provider-manager deduplication; no account was used. See verification/redlight-public-source-40242234176.json. AIOStreams was not tested against an owner's live instance. RD account playback remains unconfirmed after the previous authorization expired.
+
+Version 0.3.7 removes the separate Seren/YTS/EZTV adapter. The Red Light source service settings stay under **Settings → Red Light Settings**.

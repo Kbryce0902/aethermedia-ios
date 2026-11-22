@@ -13,6 +13,7 @@ public struct MediaItem: Identifiable, Codable, Sendable, Equatable, Hashable {
     public let imdbId: String?
     public let tmdbId: Int?
     public let providerId: String?
+    public var movieCollection: OrderedMovieCollection?
     
     public init(
         id: String,
@@ -25,7 +26,8 @@ public struct MediaItem: Identifiable, Codable, Sendable, Equatable, Hashable {
         type: MediaType = .movie,
         imdbId: String? = nil,
         tmdbId: Int? = nil,
-        providerId: String? = nil
+        providerId: String? = nil,
+        movieCollection: OrderedMovieCollection? = nil
     ) {
         self.id = id
         self.title = title
@@ -38,6 +40,7 @@ public struct MediaItem: Identifiable, Codable, Sendable, Equatable, Hashable {
         self.imdbId = imdbId
         self.tmdbId = tmdbId
         self.providerId = providerId
+        self.movieCollection = movieCollection
     }
     
     public var formattedRating: String {
@@ -48,5 +51,16 @@ public struct MediaItem: Identifiable, Codable, Sendable, Equatable, Hashable {
     public var formattedYear: String {
         guard let releaseYear = releaseYear else { return "" }
         return "\(releaseYear)"
+    }
+}
+
+/// A catalogue can supply a collection with an explicit viewing order.
+public struct OrderedMovieCollection: Codable, Sendable, Hashable {
+    public let id: String
+    public let movies: [MediaItem]
+
+    public init(id: String, movies: [MediaItem]) {
+        self.id = id
+        self.movies = movies
     }
 }

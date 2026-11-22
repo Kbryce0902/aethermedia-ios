@@ -34,6 +34,16 @@ final class FormatSupportTests: XCTestCase {
         XCTAssertEqual(evaluator.evaluate(filename:"archive.zip",codec:nil,audioCodec:nil).recommendedPlayer,.unsupported)
     }
 
+    func testResolvedMatroskaWithOpaqueDownloadNameRoutesToVideoLAN() {
+        let url = URL(string: "https://fixture.invalid/download/opaque")!
+        let stream = PlayableStream(streamURL: url, title: "Fixture", filename: "download",
+                                    mimeType: "video/x-matroska; charset=binary")
+        XCTAssertEqual(evaluator.evaluate(stream: stream).recommendedPlayer, .vlcKit)
+        let source = SourceStream(title: "Fixture", providerName: "Red Light", originalFileName: "fixture.mkv")
+        let hinted = PlayableStream(streamURL: url, title: "Fixture", filename: "download", originalSource: source)
+        XCTAssertEqual(evaluator.evaluate(stream: hinted).recommendedPlayer, .vlcKit)
+    }
+
     func testUnknownFormatDoesNotClaimConfirmedSupport() {
         let assessment = evaluator.evaluate(filename: "video.unrecognized", codec: nil, audioCodec: nil)
         XCTAssertFalse(assessment.isNativelySupportedByAVPlayer)

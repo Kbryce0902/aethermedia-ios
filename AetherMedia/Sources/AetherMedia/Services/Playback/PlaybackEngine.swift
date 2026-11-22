@@ -1,14 +1,19 @@
-import Foundation
 import AVFoundation
-import AVKit
 import Combine
+import Foundation
+import UIKit
 
 public enum PlaybackState: Sendable, Equatable {
     case idle, loading, playing, paused, buffering, completed
     case failed(String)
+
+    var isTerminal: Bool {
+        if case .failed = self { return true }
+        return self == .completed
+    }
 }
 
-/// AVPlayer and all published playback state are confined to the main actor.
+/// The player and its callbacks are confined to the main actor. Disk writes are ordered across player changes.
 @MainActor
 public final class PlaybackEngine: NSObject, ObservableObject {
     public static let shared = PlaybackEngine()
@@ -21,34 +26,45 @@ public final class PlaybackEngine: NSObject, ObservableObject {
     public private(set) var currentEpisode: Episode?
     public var onStateChange: ((PlaybackState) -> Void)?
     public var onTimeUpdate: ((Double, Double) -> Void)?
+
     private let persistence: PersistenceServiceProtocol
+    private let stallTimeout: TimeInterval
     private var timeObservation: PlaybackTimeObservation?
     private var cancellables = Set<AnyCancellable>()
     private var audioCancellables = Set<AnyCancellable>()
     private var progressTask: Task<Void, Never>?
-    private var lastRecordedSecond: Double = 0
+    private var watchdog: Task<Void, Never>?
+    private var nativeSeekID: UUID?
+    private var nativeResume: Double?
+    private var wantsNativePlayback = true
+    private var sample: (position: Double, duration: Double)?
+    private var lastPersistedPosition: Double?
+    private var lastPersistedAt = Date.distantPast
+    private var lastMotionAt = Date()
+    private var lastMovementPosition: Double?
     private var wasPlayingBeforeInterruption = false
+    private var backgroundWrite: UIBackgroundTaskIdentifier = .invalid
 
-    public init(persistence: PersistenceServiceProtocol = PersistenceService.shared) {
+    public init(persistence: PersistenceServiceProtocol = PersistenceService.shared, stallTimeout: TimeInterval = 22) {
         self.persistence = persistence
+        self.stallTimeout = stallTimeout
         super.init()
         setupNotifications()
     }
-    private func setState(_ newState: PlaybackState) {
-        state = newState
-        onStateChange?(newState)
+
+    private func setState(_ value: PlaybackState) {
+        guard state != value else { return }
+        state = value
+        onStateChange?(value)
     }
+
     private func activateAudioSession() {
-        #if os(iOS)
-        do {
-            let session = AVAudioSession.sharedInstance()
-            try session.setCategory(.playback, mode: .moviePlayback)
-            try session.setActive(true)
-        } catch { setState(.failed("The audio session could not be activated. Try playing again.")) }
-        #endif
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playback, mode: .moviePlayback)
+        try? session.setActive(true)
     }
+
     private func setupNotifications() {
-        #if os(iOS)
         NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)
             .sink { [weak self] notification in
                 let type = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
@@ -57,186 +73,381 @@ public final class PlaybackEngine: NSObject, ObservableObject {
                     guard let self, let raw = type, let type = AVAudioSession.InterruptionType(rawValue: raw) else { return }
                     switch type {
                     case .began:
-                        self.wasPlayingBeforeInterruption = self.state == .playing
+                        self.wasPlayingBeforeInterruption = self.state == .playing || self.state == .buffering
                         self.pause()
                     case .ended:
-                        if self.wasPlayingBeforeInterruption && AVAudioSession.InterruptionOptions(rawValue: options).contains(.shouldResume) { self.play() }
+                        if self.wasPlayingBeforeInterruption && AVAudioSession.InterruptionOptions(rawValue: options).contains(.shouldResume) {
+                            self.play()
+                        }
                         self.wasPlayingBeforeInterruption = false
-                    @unknown default: break
+                    @unknown default:
+                        break
                     }
                 }
             }.store(in: &audioCancellables)
         NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)
             .sink { [weak self] notification in
-                let reason = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
-                if reason == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue {
+                if notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue {
                     Task { @MainActor [weak self] in self?.pause() }
                 }
             }.store(in: &audioCancellables)
-        #endif
     }
+
     public func loadAndPlay(stream: PlayableStream, mediaItem: MediaItem, episode: Episode? = nil, startAtSeconds: Double? = nil) {
         cleanupPlayer()
-        guard !stream.isExpired else { setState(.failed("The stream link expired. Find streams again.")); return }
-        let assessment = FormatSupportEvaluator.shared.evaluate(filename: stream.filename,
-                        codec: stream.originalSource?.codec, audioCodec: stream.originalSource?.audioCodec)
-        guard assessment.recommendedPlayer != .unsupported else { setState(.failed(assessment.notes)); return }
+        guard !stream.isExpired else {
+            setState(.failed("This stream link expired."))
+            return
+        }
+        let assessment = FormatSupportEvaluator.shared.evaluate(stream: stream)
+        guard assessment.recommendedPlayer != .unsupported else {
+            setState(.failed(assessment.notes))
+            return
+        }
+
         currentStream = stream
         currentMediaItem = mediaItem
         currentEpisode = episode
         setState(.loading)
+        activateAudioSession()
+        let resume = startAtSeconds.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
         if assessment.recommendedPlayer == .vlcKit {
-            startExtendedPlayer(stream: stream, resumeSeconds: startAtSeconds)
-            return
+            startExtendedPlayer(stream: stream, resumeSeconds: resume)
+        } else {
+            startNativePlayer(stream: stream, resumeSeconds: resume)
         }
-        activeEngine = .avPlayer
+        startWatchdog()
+    }
+
+    private func startNativePlayer(stream: PlayableStream, resumeSeconds: Double?) {
+        nativeResume = resumeSeconds
+        wantsNativePlayback = true
         let item = AVPlayerItem(url: stream.streamURL)
-        let newPlayer = AVPlayer(playerItem: item)
-        newPlayer.automaticallyWaitsToMinimizeStalling = true
-        player = newPlayer
+        let native = AVPlayer(playerItem: item)
+        native.automaticallyWaitsToMinimizeStalling = true
+        player = native
+
         item.publisher(for: \.status).receive(on: DispatchQueue.main).sink { [weak self, weak item] status in
             Task { @MainActor [weak self, weak item] in
-                guard let self, let item, self.player?.currentItem === item else { return }
+                guard let self, let item, self.player?.currentItem === item, !self.state.isTerminal else { return }
                 switch status {
                 case .readyToPlay:
-                    if let start = startAtSeconds, start.isFinite, start > 0 {
-                        self.seek(to: start)
+                    if let resume = self.nativeResume {
+                        self.seekNative(to: resume, restoring: true)
+                    } else if self.wantsNativePlayback {
+                        self.player?.play()
                     }
-                    self.play()
                 case .failed:
-                    if let stream = self.currentStream {
-                        let position = self.player?.currentTime().seconds ?? 0
-                        self.startExtendedPlayer(stream: stream, resumeSeconds: position.isFinite && position > 0 ? position : startAtSeconds)
-                    }
-                default: break
+                    self.fallbackToVideoLAN()
+                default:
+                    break
                 }
             }
         }.store(in: &cancellables)
-        newPlayer.publisher(for: \.timeControlStatus).receive(on: DispatchQueue.main).sink { [weak self, weak newPlayer] status in
-            Task { @MainActor [weak self, weak newPlayer] in
-                guard let self, let newPlayer, self.player === newPlayer else { return }
+        native.publisher(for: \.timeControlStatus).receive(on: DispatchQueue.main).sink { [weak self, weak native] status in
+            Task { @MainActor [weak self, weak native] in
+                guard let self, let native, self.player === native, !self.state.isTerminal else { return }
                 switch status {
-                case .playing: self.setState(.playing)
-                case .waitingToPlayAtSpecifiedRate: self.setState(.buffering)
+                case .playing:
+                    self.setState(.playing)
+                case .waitingToPlayAtSpecifiedRate:
+                    self.setState(.buffering)
                 case .paused:
-                    if self.state == .playing || self.state == .buffering { self.setState(.paused) }
-                @unknown default: break
+                    if self.state == .playing || self.state == .buffering {
+                        self.setState(.paused)
+                        self.captureNativeProgress(force: true)
+                    }
+                @unknown default:
+                    break
                 }
             }
         }.store(in: &cancellables)
-        let timeToken = newPlayer.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.5, preferredTimescale: 600), queue: .main) { [weak self, weak newPlayer] time in
-            Task { @MainActor [weak self, weak newPlayer] in
-                guard let self, let player = newPlayer, self.player === player else { return }
-                let duration = player.currentItem?.duration.seconds ?? 0
-                guard time.seconds.isFinite, duration.isFinite, duration > 0 else { return }
-                self.onTimeUpdate?(time.seconds, duration)
-                self.recordProgress(force: false)
+        let token = native.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.35, preferredTimescale: 600), queue: .main) { [weak self, weak native] _ in
+            Task { @MainActor [weak self, weak native] in
+                guard let self, let native, self.player === native else { return }
+                self.captureNativeProgress(force: false)
             }
         }
-        timeObservation = PlaybackTimeObservation(player: newPlayer, token: timeToken)
-        NotificationCenter.default.publisher(for: .AVPlayerItemDidPlayToEndTime, object: item).receive(on: DispatchQueue.main)
+        timeObservation = PlaybackTimeObservation(player: native, token: token)
+        observeNativeItem(.AVPlayerItemTimeJumped, item: item) { $0.captureNativeProgress(force: true) }
+        observeNativeItem(.AVPlayerItemDidPlayToEndTime, item: item) { $0.finishPlayback() }
+        observeNativeItem(.AVPlayerItemFailedToPlayToEndTime, item: item) { $0.fallbackToVideoLAN() }
+    }
+
+    private func observeNativeItem(_ name: Notification.Name, item: AVPlayerItem, action: @escaping @MainActor (PlaybackEngine) -> Void) {
+        NotificationCenter.default.publisher(for: name, object: item)
             .sink { [weak self, weak item] _ in
                 Task { @MainActor [weak self, weak item] in
-                    guard let self, let item, self.player?.currentItem === item else { return }
-                    self.setState(.completed)
-                    guard let media = self.currentMediaItem else { return }
-                    let id = media.id + (self.currentEpisode.map { "_\($0.id)" } ?? "")
-                    let persistence = self.persistence
-                    let previous = self.progressTask
-                    self.progressTask = Task { await previous?.value; await persistence.clearProgress(id: id) }
+                    guard let self, let item, self.player?.currentItem === item, !self.state.isTerminal else { return }
+                    action(self)
                 }
             }.store(in: &cancellables)
     }
+
+    private func fallbackToVideoLAN() {
+        guard let stream = currentStream, player != nil, !state.isTerminal else { return }
+        captureNativeProgress(force: true)
+        let position = nativeResume ?? sample?.position
+        stopNativePlayer()
+        startExtendedPlayer(stream: stream, resumeSeconds: position)
+        resetWatchdogClock()
+    }
+
     private func startExtendedPlayer(stream: PlayableStream, resumeSeconds: Double?) {
-        guard extendedController == nil else { return }
-        timeObservation = nil
-        cancellables.removeAll()
-        player?.pause()
-        player = nil
         activeEngine = .vlcKit
         setState(.loading)
         let controller = ExtendedPlaybackController(stream: stream, resumeSeconds: resumeSeconds)
         controller.onStateChange = { [weak self, weak controller] value in
-            guard let self, let controller, self.extendedController === controller else { return }
-            self.setState(value)
-            if value == .completed { self.clearCompletedProgress() }
+            guard let self, let controller, self.extendedController === controller, !self.state.isTerminal else { return }
+            switch value {
+            case .completed:
+                self.finishPlayback()
+            case .failed(let message):
+                self.failPlayback(message)
+            default:
+                self.setState(value)
+                if value == .paused { self.recordProgress(force: true) }
+            }
         }
         controller.onTimeUpdate = { [weak self, weak controller] current, duration in
             guard let self, let controller, self.extendedController === controller else { return }
-            self.onTimeUpdate?(current, duration)
-            self.recordProgress(force: false)
+            self.receiveSample(position: current, duration: duration, presenting: controller.hasVideoOutput)
         }
         extendedController = controller
-        activateAudioSession()
         controller.play()
     }
-    private func clearCompletedProgress() {
-        guard let media = currentMediaItem else { return }
-        let id = media.id + (currentEpisode.map { "_\($0.id)" } ?? "")
-        let persistence = self.persistence, previous = progressTask
-        progressTask = Task { await previous?.value; await persistence.clearProgress(id: id) }
+
+    private func startWatchdog() {
+        resetWatchdogClock()
+        watchdog = Task { [weak self] in
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .milliseconds(500)) } catch { return }
+                guard let self, !self.state.isTerminal, self.currentStream != nil else { return }
+                self.checkPlaybackActivity()
+            }
+        }
     }
+
+    private func resetWatchdogClock() {
+        lastMotionAt = .now
+        lastMovementPosition = nil
+    }
+
+    private func checkPlaybackActivity() {
+        if state == .paused {
+            lastMotionAt = .now
+            return
+        }
+        guard Date().timeIntervalSince(lastMotionAt) >= stallTimeout else { return }
+        if player != nil {
+            fallbackToVideoLAN()
+        } else if extendedController?.isRestoringPosition == true {
+            failPlayback("This source did not open a seekable timeline for your saved position.")
+        } else if sample != nil {
+            failPlayback("The stream stopped delivering playable video.")
+        } else {
+            failPlayback("The stream did not start in time. The link may be unavailable or its video could not be decoded.")
+        }
+    }
+
     public func play() {
-        guard player != nil || extendedController != nil else { return }
+        guard !state.isTerminal, player != nil || extendedController != nil else { return }
         activateAudioSession()
-        if let extendedController { extendedController.play() } else { player?.play() }
+        resetWatchdogClock()
+        if let extendedController {
+            extendedController.play()
+        } else {
+            wantsNativePlayback = true
+            if nativeResume == nil, player?.currentItem?.status == .readyToPlay { player?.play() }
+        }
     }
+
     public func pause() {
-        guard player != nil || extendedController != nil else { return }
-        if let extendedController { extendedController.pause() } else { player?.pause() }
-        if state != .completed { setState(.paused) }
+        guard !state.isTerminal, player != nil || extendedController != nil else { return }
+        if let extendedController {
+            extendedController.pause()
+        } else {
+            wantsNativePlayback = false
+            player?.pause()
+            setState(.paused)
+            captureNativeProgress(force: true)
+        }
         recordProgress(force: true)
     }
-    public func togglePlayPause() { state == .playing ? pause() : play() }
-    public func seek(to seconds: Double) {
-        if let extendedController { extendedController.seek(to: seconds); return }
-        guard seconds.isFinite, let player else { return }
-        let duration = player.currentItem?.duration.seconds ?? .nan
-        let target = duration.isFinite && duration > 0 ? min(max(0, seconds), duration) : max(0, seconds)
-        player.seek(to: CMTime(seconds: target, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+
+    public func togglePlayPause() {
+        if let extendedController { extendedController.togglePlayPause() }
+        else if state == .playing || state == .buffering { pause() }
+        else { play() }
     }
-    public func skipForward(by seconds: Double = 10) { seek(to: (extendedController?.currentSeconds ?? player?.currentTime().seconds ?? 0) + seconds) }
-    public func skipBackward(by seconds: Double = 10) { seek(to: (extendedController?.currentSeconds ?? player?.currentTime().seconds ?? 0) - seconds) }
-    private func recordProgress(force: Bool) {
-        guard state != .completed, let media = currentMediaItem else { return }
-        let current = extendedController?.currentSeconds ?? player?.currentTime().seconds ?? 0
+
+    public func seek(to seconds: Double) {
+        guard seconds.isFinite, !state.isTerminal else { return }
+        if let extendedController {
+            extendedController.seek(to: seconds)
+        } else if nativeResume == nil {
+            seekNative(to: seconds, restoring: false)
+        }
+    }
+
+    private func seekNative(to seconds: Double, restoring: Bool) {
+        guard let player, player.currentItem?.status == .readyToPlay else { return }
+        let duration = player.currentItem?.duration.seconds ?? .nan
+        let target = duration.isFinite && duration > 0 ? min(max(0, seconds), max(0, duration - 0.25)) : max(0, seconds)
+        let request = UUID()
+        nativeSeekID = request
+        resetWatchdogClock()
+        let tolerance = CMTime(seconds: 0.1, preferredTimescale: 600)
+        player.seek(to: CMTime(seconds: target, preferredTimescale: 600), toleranceBefore: tolerance, toleranceAfter: tolerance) { [weak self, weak player] completed in
+            Task { @MainActor [weak self, weak player] in
+                guard let self, let player, self.player === player, self.nativeSeekID == request, !self.state.isTerminal else { return }
+                self.nativeSeekID = nil
+                if restoring {
+                    let actual = player.currentTime().seconds
+                    guard completed, actual.isFinite, abs(actual - target) < 1 else {
+                        self.fallbackToVideoLAN()
+                        return
+                    }
+                    self.nativeResume = nil
+                    if self.wantsNativePlayback { player.play() }
+                }
+                if completed { self.captureNativeProgress(force: true) }
+            }
+        }
+    }
+
+    public func skipForward(by seconds: Double = 10) { seek(to: currentTime + seconds) }
+    public func skipBackward(by seconds: Double = 10) { seek(to: currentTime - seconds) }
+
+    private var currentTime: Double {
+        extendedController?.currentSeconds ?? player?.currentTime().seconds ?? 0
+    }
+
+    private func captureNativeProgress(force: Bool) {
+        guard !state.isTerminal, nativeResume == nil, nativeSeekID == nil,
+              let player, player.currentItem?.status == .readyToPlay else { return }
+        receiveSample(position: player.currentTime().seconds, duration: player.currentItem?.duration.seconds ?? 0, presenting: true)
+        if force { recordProgress(force: true) }
+    }
+
+    private func receiveSample(position: Double, duration: Double, presenting: Bool) {
+        guard !state.isTerminal, position.isFinite, position >= 0 else { return }
+        let duration = duration.isFinite && duration > 0 ? duration : (sample?.duration ?? 0)
+        if presenting, position > 0, position != lastMovementPosition {
+            lastMovementPosition = position
+            lastMotionAt = .now
+        }
+        guard presenting, position > 0 || sample != nil else { return }
+        sample = (position, duration)
+        onTimeUpdate?(position, duration)
+        recordProgress(force: false)
+    }
+
+    private func finishPlayback() {
+        guard !state.isTerminal else { return }
+        let position = max(currentTime.isFinite ? currentTime : 0, sample?.position ?? 0)
         let duration = extendedController?.durationSeconds ?? player?.currentItem?.duration.seconds ?? 0
-        guard current.isFinite, duration.isFinite, duration > 0,
-              force || abs(current - lastRecordedSecond) >= 5 else { return }
-        lastRecordedSecond = current
+        let end = duration.isFinite && duration > 0 ? duration : position
+        enqueueProgress(position: end, duration: end, completed: true)
+        setState(.completed)
+    }
+
+    private func failPlayback(_ message: String) {
+        guard !state.isTerminal else { return }
+        recordProgress(force: true)
+        setState(.failed(message))
+        extendedController?.stop()
+        player?.pause()
+    }
+
+    private func recordProgress(force: Bool) {
+        guard !state.isTerminal, let sample else { return }
+        let delta = abs(sample.position - (lastPersistedPosition ?? 0))
+        guard lastPersistedPosition == nil || delta > 0.05 else { return }
+        guard force || (delta >= 0.35 && Date().timeIntervalSince(lastPersistedAt) >= 2) else { return }
+        enqueueProgress(position: sample.position, duration: sample.duration, completed: false)
+    }
+
+    private func enqueueProgress(position: Double, duration: Double, completed: Bool) {
+        guard let media = currentMediaItem else { return }
+        lastPersistedPosition = position
+        lastPersistedAt = .now
         let progress = UserWatchProgress(mediaItemId: media.id, mediaTitle: media.title, mediaType: media.type,
-                        posterURL: media.posterURL, backdropURL: media.backdropURL, episodeId: currentEpisode?.id,
-                        episodeCode: currentEpisode?.code, episodeTitle: currentEpisode?.title,
-                        positionSeconds: max(0, current), durationSeconds: duration, isCompleted: current / duration >= 0.92)
+            posterURL: media.posterURL, backdropURL: media.backdropURL, episodeId: currentEpisode?.id,
+            episodeCode: currentEpisode?.code, episodeTitle: currentEpisode?.title,
+            positionSeconds: position, durationSeconds: duration, isCompleted: completed, episode: currentEpisode)
         let persistence = self.persistence
         let previous = progressTask
-        progressTask = Task { await previous?.value; await persistence.saveProgress(progress) }
+        progressTask = Task {
+            await previous?.value
+            await persistence.saveProgress(progress)
+        }
     }
-    public func cleanupPlayer() {
+
+    public func checkpointBeforeSuspension() {
+        guard currentMediaItem != nil else { return }
+        if backgroundWrite == .invalid {
+            backgroundWrite = UIApplication.shared.beginBackgroundTask(withName: "Save playback position") { [weak self] in
+                Task { @MainActor in self?.finishBackgroundWrite() }
+            }
+        }
+        captureNativeProgress(force: true)
         recordProgress(force: true)
-        extendedController?.stop()
-        extendedController = nil
-        activeEngine = .avPlayer
+        let id = backgroundWrite
+        Task { [weak self] in
+            await self?.progressTask?.value
+            if self?.backgroundWrite == id { self?.finishBackgroundWrite() }
+        }
+    }
+
+    private func finishBackgroundWrite() {
+        guard backgroundWrite != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(backgroundWrite)
+        backgroundWrite = .invalid
+    }
+
+    public func waitForProgressWrites() async { await progressTask?.value }
+
+    private func stopNativePlayer() {
         timeObservation = nil
         cancellables.removeAll()
+        nativeSeekID = nil
+        nativeResume = nil
         player?.pause()
         player = nil
+    }
+
+    public func cleanupPlayer() {
+        let hadStream = currentStream != nil
+        captureNativeProgress(force: true)
+        recordProgress(force: true)
+        watchdog?.cancel()
+        watchdog = nil
+        extendedController?.stop()
+        extendedController = nil
+        stopNativePlayer()
+        activeEngine = .avPlayer
         currentStream = nil
         currentMediaItem = nil
         currentEpisode = nil
-        lastRecordedSecond = 0
+        sample = nil
+        lastPersistedPosition = nil
+        lastPersistedAt = .distantPast
+        wasPlayingBeforeInterruption = false
         setState(.idle)
-        #if os(iOS)
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-        #endif
+        if hadStream { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
     }
 }
 
-/// Owns exactly one AVPlayer observation without touching actor-isolated published state
-/// during engine destruction. Explicit cleanup still releases this holder on the main actor.
+/// Owns one AVPlayer observation without reading actor-isolated state during destruction.
 private final class PlaybackTimeObservation {
     private let player: AVPlayer
     private let token: Any
-    init(player: AVPlayer, token: Any) { self.player = player; self.token = token }
+
+    init(player: AVPlayer, token: Any) {
+        self.player = player
+        self.token = token
+    }
+
     deinit { player.removeTimeObserver(token) }
 }

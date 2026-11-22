@@ -45,6 +45,8 @@ jobs:
         run: swift test --disable-swift-testing --filter RedLightPublicSourceTests
       - name: Test iOS application
         run: bash scripts/test_ios.sh
+      - name: Test the source picker, playback controls and app relaunch
+        run: bash scripts/test_ios.sh --playback-flow
       - name: Build iPhone IPA
         run: bash scripts/build_ipa.sh
       - name: Upload iPhone IPA

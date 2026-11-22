@@ -1,10 +1,10 @@
 {
-  "version": "0.3.6 (9)",
+  "version": "0.3.7 (10)",
   "files": [
     {
       "path": ".github/workflows/aethermedia-ios.yml",
-      "bytes": 2366,
-      "sha256": "8e85f69faa09d52a281dcfe0cbfb579004de5f563c43745a4b4bef65912105e7"
+      "bytes": 2493,
+      "sha256": "11b03900df6ceaa3d797c658e5dbbec01a99ea8a302c4bbba95378a9a9c1820d"
     },
     {
       "path": ".github/workflows/aethermedia-live-test.yml",
@@ -23,8 +23,8 @@
     },
     {
       "path": "AetherMedia/AetherMedia.xcodeproj/project.pbxproj",
-      "bytes": 36156,
-      "sha256": "00dbba6b9bbe56cd9cf7dbc15e113891023cb75ae1b7c036288f7e3498d617d8"
+      "bytes": 40140,
+      "sha256": "43f78b73d264c1d9a4cdb5a8315c00a1ff27a575f6cb0f648659ee3ecf776dcc"
     },
     {
       "path": "AetherMedia/AetherMedia.xcodeproj/xcshareddata/xcschemes/AetherMedia.xcscheme",
@@ -32,9 +32,14 @@
       "sha256": "39471140caf0d350f89bc3942c987058278ab8f6899e6d72017e14c9b24b23b6"
     },
     {
+      "path": "AetherMedia/AetherMedia.xcodeproj/xcshareddata/xcschemes/AetherMediaPlaybackFlow.xcscheme",
+      "bytes": 2477,
+      "sha256": "69062286dc7b8b4e2fc92234ad4e7dd1590f85eaddf1a2c5ed9a7a03f2df3460"
+    },
+    {
       "path": "AetherMedia/INSTALL_IPHONE.md",
-      "bytes": 1593,
-      "sha256": "ecad1e186788a6924f1e0acea0d25a363d3036c290da63c13805874d45ca0af0"
+      "bytes": 1809,
+      "sha256": "04b940f341a39daa96ce7a72959f60b5bec124850c90fe150aeb669a6ed9f171"
     },
     {
       "path": "AetherMedia/Package.swift",
@@ -43,8 +48,8 @@
     },
     {
       "path": "AetherMedia/README.md",
-      "bytes": 2966,
-      "sha256": "df46928132ce4b6157030367c3cde8411c94bd495f5229725674faa8f7c1d3f5"
+      "bytes": 3754,
+      "sha256": "a9869eae26c66691bbd4c2e4b01e4f139f0d913c8d9e322a1a875c7587970cec"
     },
     {
       "path": "AetherMedia/Resources/Assets.xcassets/AccentColor.colorset/Contents.json",
@@ -73,18 +78,33 @@
     },
     {
       "path": "AetherMedia/Resources/ThirdPartyNotices.txt",
-      "bytes": 27794,
-      "sha256": "0a7037df5451abfbfdf8aaa556dd3244459f9a2091f28c7209711a78e169aa47"
+      "bytes": 27731,
+      "sha256": "bad2bc7838c82db40613ebcff8c95c22e10a6eceaea61105b0afc6d810d4db11"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/App/AetherMediaApp.swift",
-      "bytes": 521,
-      "sha256": "fbdc88f6477845b32b9da73dba1cc4aa4abca51a7a90044ad7a3e72de0b3b1f1"
+      "bytes": 727,
+      "sha256": "039613cd146a250ae4869d9af1a2483bfea8c87d23e421f94af1cee55684a338"
+    },
+    {
+      "path": "AetherMedia/Sources/AetherMedia/App/PlaybackFlowFixture.swift",
+      "bytes": 9946,
+      "sha256": "3c1e876294a5a222cae50d5d2adf53ebfb9bf6ba20a2063acf68e9b6c1ea766a"
+    },
+    {
+      "path": "AetherMedia/Sources/AetherMedia/Core/Models/ContinueWatchingEntry.swift",
+      "bytes": 4929,
+      "sha256": "1b42379ee38990e6aa5c2da0e537bdac69ff0e199a447fa638eed476b08a9084"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/Core/Models/Episode.swift",
       "bytes": 1177,
       "sha256": "27cb8634e578b411c00c5522669b739ab096466b1a744066b6ef4fae6fd9e5a7"
+    },
+    {
+      "path": "AetherMedia/Sources/AetherMedia/Core/Models/EpisodeReleaseMatcher.swift",
+      "bytes": 490,
+      "sha256": "ad3d0fab4eed045aaf44bd76e1c5380c9f451ea4449071bae2c3747d6850bb8d"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/Core/Models/MediaDetails.swift",
@@ -93,8 +113,8 @@
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/Core/Models/MediaItem.swift",
-      "bytes": 1540,
-      "sha256": "44a143d09411362e4c6c5bfe0f1dca82db036fecc3d6da47ef65417d56d0fdf9"
+      "bytes": 2011,
+      "sha256": "3e32a8e9f1e5fca3b49598ce9a3bfc1f90458d1d6c954ab5d4ba81c057fc38d8"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/Core/Models/MediaType.swift",
@@ -108,8 +128,8 @@
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/Core/Models/RealDebridModels.swift",
-      "bytes": 13513,
-      "sha256": "88a093ad9edf456808da74d9d8f750f4f6c9890796437b89dccd27b6bda15864"
+      "bytes": 13724,
+      "sha256": "9fbfdb486f063b0656d632bde60de36e5cff25f77a576886af11acc1ea251e4f"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/Core/Models/SourceStream.swift",
@@ -118,8 +138,8 @@
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/Core/Models/UserWatchProgress.swift",
-      "bytes": 2302,
-      "sha256": "53d7b0421ac3407be13fafb5da083bd75fd4e7e74e6069dfcf8378cfb95eeef4"
+      "bytes": 3330,
+      "sha256": "69e4945b6f861bbcbbae8efd50a5717e8687009c101309da9522adbba8dd2a6d"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/Core/Persistence/KeychainExport.swift",
@@ -128,8 +148,8 @@
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/Core/Persistence/PersistenceService.swift",
-      "bytes": 7414,
-      "sha256": "bb3a310bff6b4b319b8d74e522fc8f70cae3a7fd28a8cd84e4c9934b00e592d7"
+      "bytes": 9935,
+      "sha256": "572b74b5d46e0b8b096be6dcd5c97f4bb6df4ee5dcfe2ee40a6e88ce2b05a898"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/Core/Security/KeychainService.swift",
@@ -143,18 +163,18 @@
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/Services/Playback/ExtendedPlaybackController.swift",
-      "bytes": 5611,
-      "sha256": "5bdc293e5d3562825c924e7c22deb54fbf8fd26a3bce677358435fc4b22c603f"
+      "bytes": 10806,
+      "sha256": "8d2aff047ff474adc1a95b3d8eb338fb966461066b54825e699ae0fd8d016dbe"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/Services/Playback/FormatSupportEvaluator.swift",
-      "bytes": 1987,
-      "sha256": "df8d4b3b239cdc9c1ee0b7c90b45b81d8ed3b2f02ff84deb421a4109a9f7d2ef"
+      "bytes": 3490,
+      "sha256": "7dcd34f6968701b926058ba5e960aa103f12f7c9d0d379a705465e40a0e9a717"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/Services/Playback/PlaybackEngine.swift",
-      "bytes": 12830,
-      "sha256": "db5af7257872f4a27199e5bc244a2100deeb4dc53f8f909e359dff565d5b951d"
+      "bytes": 19582,
+      "sha256": "e30734a25d0b3bfa1dc7939d8adecf08d6c4068542cc3433fc318d6da4cf7533"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/Services/Providers/BuiltInTorrentioProvider.swift",
@@ -177,14 +197,9 @@
       "sha256": "0ee9b1b604f89a7a8e85746bc61a1b96db2a54f906ed3a0a0a032a5a0c6b2658"
     },
     {
-      "path": "AetherMedia/Sources/AetherMedia/Services/Providers/NativeAddonProviders.swift",
-      "bytes": 10861,
-      "sha256": "67005fec8c650415132001d8bbfd9ddbb5307609d7abd7634dc4d098975a2e7f"
-    },
-    {
       "path": "AetherMedia/Sources/AetherMedia/Services/Providers/ProviderManager.swift",
-      "bytes": 7331,
-      "sha256": "25dbdf2c28e7df6a0bea3a00935f7fa0fa94e8b90c929d780dfcbe5a5bd05878"
+      "bytes": 7308,
+      "sha256": "9d7bf6209b02d2cc58804accf629512446296a876874ba7674f49e89499aa52e"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/Services/Providers/RedLightConfiguration.swift",
@@ -198,13 +213,13 @@
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/Services/Providers/RedLightSourceClient.swift",
-      "bytes": 26905,
-      "sha256": "385a0dd98eaede26dfc2659152711a3e205ec15d0d6b3a2b01f06238e6ef9a34"
+      "bytes": 26907,
+      "sha256": "cad9dde71e4c9c5598baa932eb2f3d2f981c4b7ec76e659552ff9a82826cf336"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/Services/RealDebrid/RealDebridClient.swift",
-      "bytes": 29924,
-      "sha256": "68e73c8e8622b20f15501f9a1b28f37f3e821c731153376d46e093bccb463c9d"
+      "bytes": 30367,
+      "sha256": "df6505e3c5b31343e4afdfb33048be95ebaab4783f014d939105ed5772599801"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/Services/RealDebrid/RealDebridRequestFailure.swift",
@@ -253,8 +268,8 @@
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/UI/Views/Detail/MediaDetailView.swift",
-      "bytes": 12522,
-      "sha256": "444b85fb0dbc56ea58c041c1eb09b02a18bc4e667e57c38a00a2b876f751e9b6"
+      "bytes": 15076,
+      "sha256": "4f3d4b61b4ebbb30335431d307323994ef0050bcdeeb30aa70041240370c8ab5"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/UI/Views/Detail/SourceSelectionModel.swift",
@@ -263,18 +278,18 @@
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/UI/Views/Detail/SourceSelectionSheet.swift",
-      "bytes": 14190,
-      "sha256": "d4f7516ad764af29f541d79c51aa6c16457059ca1487a6e7ae719d1d9dd1232d"
+      "bytes": 14069,
+      "sha256": "4202fa42d9d8920e1d05f636aff9f437691492a298277d68760874cf07f23412"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/UI/Views/Home/HomeView.swift",
-      "bytes": 8003,
-      "sha256": "ba439d8ebff51f4f16f039b9a8cd8afffa952c21594fa5ef5f913607132fd0cc"
+      "bytes": 8739,
+      "sha256": "842384f7c9cc37cd093ffcd81485f5413b9a3bcd4e5edea90fa863be927e599f"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/UI/Views/Home/RedLightBrowserView.swift",
-      "bytes": 3631,
-      "sha256": "fd771929423c5e098143fab59cc4beede74e01628c3071cfeb24c8ccb4b78578"
+      "bytes": 4036,
+      "sha256": "5bcc0099000f363d00446c283a7a485de97ed3507867ee9fc29ad042e4f76509"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/UI/Views/Library/LibraryView.swift",
@@ -288,23 +303,18 @@
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/UI/Views/Player/ExtendedVideoPlayer.swift",
-      "bytes": 3964,
-      "sha256": "8639adb4cf0339c6110a3f706a54b4254e285f2d2004ea6393d6480637abfb27"
+      "bytes": 5698,
+      "sha256": "c191ca047e80f8303ce88874c7f74233dd0e69cd39fbfac8cda1fe00b2d80256"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/UI/Views/Player/PlayerView.swift",
-      "bytes": 3106,
-      "sha256": "236c57e69af7cde4c41d45c98e3741f1363d385f220fbc701c34a878be6d96f2"
+      "bytes": 4984,
+      "sha256": "addb88168730df0b657a9f578d0c432bc961b08ad3fdda0e14a0de7d817abbf3"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/UI/Views/Search/SearchView.swift",
       "bytes": 7249,
       "sha256": "30ffbceb2162d241a274730c7b65c91893a38cb7fe7bbbedbbb5d72e23e22bcd"
-    },
-    {
-      "path": "AetherMedia/Sources/AetherMedia/UI/Views/Settings/NativeSourceSettingsView.swift",
-      "bytes": 1394,
-      "sha256": "0883a680fb36fcc3c0b4ea930ed2ccd3773b135151e6e6ca3f0033af7c617985"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/UI/Views/Settings/RedLightSettingsView.swift",
@@ -313,13 +323,28 @@
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/UI/Views/Settings/SettingsView.swift",
-      "bytes": 10301,
-      "sha256": "3e115a15d60171249f6fb478b7b587b022477dbc23892172f2813d156d4d0710"
+      "bytes": 10187,
+      "sha256": "651d1ef1afb89ba9c212b610e27ebb5b11854c9183ea0acad587762e78be1a2f"
     },
     {
       "path": "AetherMedia/Tests/AetherMediaTests/ExtendedPlaybackTests.swift",
       "bytes": 2153,
       "sha256": "1293cb22879b382f0ea7fafc9db790f0ae17d6ff63c03b5ddb8aaba279c1c43c"
+    },
+    {
+      "path": "AetherMedia/Tests/AetherMediaTests/Fixtures/controls.mkv",
+      "bytes": 440906,
+      "sha256": "28cecf0df5c94c3f028449f5d6f41d724bb58fc83fc02aaad0b7d9ddb02dfbef"
+    },
+    {
+      "path": "AetherMedia/Tests/AetherMediaTests/Fixtures/controls.mp4",
+      "bytes": 447700,
+      "sha256": "a000e3acfbe866f9e713abd8e180081e76aabe750de1cc010a208028cc3f7ac1"
+    },
+    {
+      "path": "AetherMedia/Tests/AetherMediaTests/Fixtures/finish.mp4",
+      "bytes": 45986,
+      "sha256": "e9d15504505636b701867fe2f249a289ec72e3d0fce92c50d896165311690335"
     },
     {
       "path": "AetherMedia/Tests/AetherMediaTests/Fixtures/mkv-aac.mkv",
@@ -333,8 +358,8 @@
     },
     {
       "path": "AetherMedia/Tests/AetherMediaTests/FormatSupportTests.swift",
-      "bytes": 2097,
-      "sha256": "c71bce9872d2728b9516e258493d8f99ca99f6eadc9a4d1d5f792c985bd72696"
+      "bytes": 2824,
+      "sha256": "6f20bf452e99dc02d8b5058bd85c43fae838fb72ca68ac356fe4682d6dbc817c"
     },
     {
       "path": "AetherMedia/Tests/AetherMediaTests/LiveRealDebridTests.swift",
@@ -357,29 +382,24 @@
       "sha256": "fb0324d1198907e765335cd02cfeb80adbe2a60be57019927f01823dd497ca28"
     },
     {
-      "path": "AetherMedia/Tests/AetherMediaTests/NativeAddonProviderTests.swift",
-      "bytes": 5451,
-      "sha256": "d17740a98a2b02db8ce972bba30d95470774923dd8d4d2a02c2201e31749732b"
-    },
-    {
       "path": "AetherMedia/Tests/AetherMediaTests/NetworkRegressionTests.swift",
       "bytes": 9882,
       "sha256": "0e3f6bbdee4cbe95a2049dc731f81296f0ea179907e45db4179920576e20a2a1"
     },
     {
       "path": "AetherMedia/Tests/AetherMediaTests/PersistenceTests.swift",
-      "bytes": 3057,
-      "sha256": "461c82c88fd181f0a7b5880a4c50869c2e7306422164c880cdf1ef84ff89378b"
+      "bytes": 8699,
+      "sha256": "61a110e9050006c5d808747010981565de4b08ddb4e2750098089da2ccf50868"
     },
     {
       "path": "AetherMedia/Tests/AetherMediaTests/PlaybackEngineTests.swift",
-      "bytes": 2760,
-      "sha256": "42e363a3a2f7a7fd91af38d700af926ab6aadfee6bf70447b7db1712c0be3877"
+      "bytes": 5747,
+      "sha256": "7beb2a3bf525d96912eb0e951d2f0a3af95225d6745606b55d46195a62f42880"
     },
     {
       "path": "AetherMedia/Tests/AetherMediaTests/ProviderManagerTests.swift",
-      "bytes": 4162,
-      "sha256": "99cfa11f087e01d3090caed33534ace8b76e941d90af02ca3aad63c4aa36eca5"
+      "bytes": 4175,
+      "sha256": "5b96031bb51bf413641e640c4b0ae599c285a20482b1d473368b1662699a4abc"
     },
     {
       "path": "AetherMedia/Tests/AetherMediaTests/RealDebridClientTests.swift",
@@ -412,9 +432,14 @@
       "sha256": "5007517305f3ee46dc3796838971c06dfcbdaea4ae87a186f93a27df0c100fdd"
     },
     {
+      "path": "AetherMedia/Tests/AetherMediaUITests/PlaybackFlowTests.swift",
+      "bytes": 5813,
+      "sha256": "432033e1809e0b6eba8eb97dae055078630a976a07a7a2f8c9c00a3e92d06bd9"
+    },
+    {
       "path": "AetherMedia/docs/SOURCE_COVERAGE.md",
-      "bytes": 5493,
-      "sha256": "16e697c33b87251f92ea59d1295db6de9687b79fb140e486e919cdf03eec4563"
+      "bytes": 5594,
+      "sha256": "d70703635864d2e89c998bf96d9c03a82d1a2ec2c288c8594b68e83cc65b485d"
     },
     {
       "path": "AetherMedia/scripts/build_ipa.sh",
@@ -428,8 +453,8 @@
     },
     {
       "path": "AetherMedia/scripts/generate_xcode_project.py",
-      "bytes": 10826,
-      "sha256": "8363c6378c3c52cb52ad1a4c0a617770c720d1c767c41347bdafb8c4404503a2"
+      "bytes": 12609,
+      "sha256": "fcd434a33f17b45a764b3b211d3f83d5bd23e7767a32479421f7b42578efc47e"
     },
     {
       "path": "AetherMedia/scripts/live_simulator_test.py",
@@ -442,19 +467,24 @@
       "sha256": "0d55592fded48048946cb823bb7eac0bd47ea81fcd4588243f06efde9e432053"
     },
     {
+      "path": "AetherMedia/scripts/playback_fixture_server.py",
+      "bytes": 2132,
+      "sha256": "7757f2ec27362ed1b2cd43e9d4a45a123e3ccc5669d339643703b1c66981fcb3"
+    },
+    {
       "path": "AetherMedia/scripts/sign_ipa.sh",
       "bytes": 4282,
       "sha256": "8b4cae023dac7109d5228d529479404389dde541bb84ae5aaff4797bb2fe9c4e"
     },
     {
       "path": "AetherMedia/scripts/test_ios.sh",
-      "bytes": 1158,
-      "sha256": "5ae388accecb0bfba93006566a4b8c94d461992ceea6513bb0066128c1d91e1a"
+      "bytes": 1743,
+      "sha256": "674ee5115035f0f3da0cd75d2e9eda6c8444aff412bdaef5d6c848f0e23abbf9"
     },
     {
       "path": "AetherMedia/scripts/verify_package.py",
-      "bytes": 3843,
-      "sha256": "db63498195f51356367ac5a85d26890c22f360337cfdeda80f50924b9b12f928"
+      "bytes": 4140,
+      "sha256": "b6a0de8af1562f8615d324655103b3831faa7a3c476361ba84d4cd0179b7987d"
     },
     {
       "path": "AetherMedia/verification/LIVE_TEST_REQUEST.json",
@@ -488,8 +518,8 @@
     },
     {
       "path": "HANDOFF.md",
-      "bytes": 10474,
-      "sha256": "345c8b324ecc1f34ff4426b403958c8d8cf901781375a3b19a774f502a7a0312"
+      "bytes": 13854,
+      "sha256": "609883bb37ed4c2d174c7d056acbec5ba430fbf7d9d53643754ec4af5ac8a1e9"
     },
     {
       "path": "PUBLICATION_REVIEW.md",
@@ -498,8 +528,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 1943,
-      "sha256": "4ac30be7be2e5c8059abef14c7c941beacf8f47ea6b4addd141998e92467d66c"
+      "bytes": 1674,
+      "sha256": "70dfd83dc0be2d4e906386ebbd7770d2801538c6c197f21ed059071887966daf"
     }
   ]
 }

@@ -498,7 +498,7 @@ public final class RealDebridClient: RealDebridClientProtocol, @unchecked Sendab
                     let link = try info.link(forFileId: file.id)
                     let resolved = try await unrestrictLink(link)
                     try requireAccount(generation)
-                    return try Self.playable(from: resolved)
+                    return try Self.playable(from: resolved, selectedFilePath: file.path)
                 }
             }
             if attempt + 1 < maxPreparationAttempts { try await Task.sleep(nanoseconds: pollIntervalNanoseconds) }
@@ -506,11 +506,16 @@ public final class RealDebridClient: RealDebridClientProtocol, @unchecked Sendab
         throw RealDebridError.debridLinkResolutionFailed("The torrent is still preparing. Its cloud entry was preserved; check Debrid Cloud and retry when downloaded.")
     }
 
-    static func playable(from response: RDUnrestrictResponse, source: SourceStream? = nil) throws -> PlayableStream {
+    static func playable(from response: RDUnrestrictResponse, source: SourceStream? = nil,
+                         selectedFilePath: String? = nil) throws -> PlayableStream {
         guard let url = URL(string: response.download), url.scheme?.lowercased() == "https", url.host != nil else {
             throw RealDebridError.debridLinkResolutionFailed("The service returned an invalid or insecure playback URL.")
         }
-        return PlayableStream(streamURL: url, title: response.filename, filename: response.filename,
+        let fileExtension = (response.filename as NSString).pathExtension.lowercased()
+        let filename = (FormatSupportEvaluator.videoExtensions.contains(fileExtension) || ["m3u8", "iso", "rar", "zip", "7z"].contains(fileExtension))
+            ? response.filename
+            : selectedFilePath.map { ($0 as NSString).lastPathComponent } ?? response.filename
+        return PlayableStream(streamURL: url, title: response.filename, filename: filename,
                               mimeType: response.mimeType, fileSize: response.filesize, originalSource: source)
     }
 }

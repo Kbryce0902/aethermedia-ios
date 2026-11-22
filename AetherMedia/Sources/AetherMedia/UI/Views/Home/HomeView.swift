@@ -3,33 +3,47 @@ import SwiftUI
 /// Main Home View featuring Continue Watching carousel, Trending Movies, and TV Shows
 @MainActor
 public struct HomeView: View {
-    @State private var continueWatching: [UserWatchProgress] = []
+    @State private var continueWatching: [ContinueWatchingEntry] = []
     @State private var trendingMovies: [MediaItem] = []
     @State private var popularShows: [MediaItem] = []
     @State private var cloudTorrents: [MediaItem] = []
     @State private var isLoading = true
-    @State private var selectedItem: MediaItem?
+    @State private var selectedItem: Destination?
     @State private var loadError: String?
     
     private let providerManager: ProviderManager
     private let persistence: PersistenceServiceProtocol
+    private let metadata: StremioMetadataClient
+    private let redLightManager: ProviderManager?
+    @Environment(\.scenePhase) private var scenePhase
+
+    private struct Destination: Identifiable, Hashable {
+        var id: String { item.id + (episode.map { "_\($0.id)" } ?? "") }
+        let item: MediaItem
+        var episode: Episode?
+    }
     
     public init(
         providerManager: ProviderManager = .shared,
-        persistence: PersistenceServiceProtocol = PersistenceService.shared
+        persistence: PersistenceServiceProtocol = PersistenceService.shared,
+        metadata: StremioMetadataClient = .shared,
+        redLightManager: ProviderManager? = nil
     ) {
         self.providerManager = providerManager
         self.persistence = persistence
+        self.metadata = metadata
+        self.redLightManager = redLightManager
     }
     
     public var body: some View {
         NavigationStack {
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 24) {
-                    NavigationLink(destination: RedLightBrowserView()) {
+                    NavigationLink(destination: RedLightBrowserView(metadata: metadata, sourceManager: redLightManager, persistence: persistence)) {
                         Label("Red Light · Movies & TV", systemImage: "play.rectangle.fill")
                             .font(.headline).foregroundStyle(.red).padding(.horizontal, 16)
                     }
+                    .accessibilityIdentifier("open-red-light")
                     
                     if let loadError {
                         ErrorStateBanner(message: loadError) { Task { await loadHomeData() } }
@@ -44,27 +58,16 @@ public struct HomeView: View {
                             
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 14) {
-                                    ForEach(continueWatching) { progress in
+                                    ForEach(continueWatching) { entry in
                                         ArtworkCard(
-                                            item: MediaItem(
-                                                id: progress.mediaItemId,
-                                                title: progress.mediaTitle,
-                                                posterURL: progress.posterURL,
-                                                backdropURL: progress.backdropURL,
-                                                type: progress.mediaType
-                                            ),
+                                            item: entry.item,
                                             mode: .backdrop,
-                                            progress: progress.progressFraction,
-                                            subtitle: progress.episodeCode ?? progress.formattedRemainingTime
+                                            progress: entry.progress?.progressFraction,
+                                            subtitle: entry.subtitle
                                         ) {
-                                            selectedItem = MediaItem(
-                                                id: progress.mediaItemId,
-                                                title: progress.mediaTitle,
-                                                posterURL: progress.posterURL,
-                                                backdropURL: progress.backdropURL,
-                                                type: progress.mediaType
-                                            )
+                                            selectedItem = Destination(item: entry.item, episode: entry.episode)
                                         }
+                                        .accessibilityIdentifier("continue-\(entry.id)")
                                     }
                                 }
                                 .padding(.horizontal, 16)
@@ -80,8 +83,9 @@ public struct HomeView: View {
                             HStack(spacing: 14) {
                                 ForEach(trendingMovies) { movie in
                                     ArtworkCard(item: movie, mode: .poster) {
-                                        selectedItem = movie
+                                        selectedItem = Destination(item: movie)
                                     }
+                                    .accessibilityIdentifier("catalog-\(movie.id)")
                                 }
                             }
                             .padding(.horizontal, 16)
@@ -96,8 +100,9 @@ public struct HomeView: View {
                             HStack(spacing: 14) {
                                 ForEach(popularShows) { show in
                                     ArtworkCard(item: show, mode: .poster) {
-                                        selectedItem = show
+                                        selectedItem = Destination(item: show)
                                     }
+                                    .accessibilityIdentifier("catalog-\(show.id)")
                                 }
                             }
                             .padding(.horizontal, 16)
@@ -113,7 +118,7 @@ public struct HomeView: View {
                                 HStack(spacing: 14) {
                                     ForEach(cloudTorrents) { torrent in
                                         ArtworkCard(item: torrent, mode: .backdrop, subtitle: "View cloud files") {
-                                            selectedItem = torrent
+                                            selectedItem = Destination(item: torrent)
                                         }
                                     }
                                 }
@@ -132,8 +137,15 @@ public struct HomeView: View {
             .task {
                 await loadHomeData()
             }
-            .navigationDestination(item: $selectedItem) { item in
-                MediaDetailView(mediaItem: item)
+            .onAppear { Task { await loadContinueWatching() } }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { Task { await loadContinueWatching() } }
+            }
+            .navigationDestination(item: $selectedItem) { destination in
+                MediaDetailView(mediaItem: destination.item, initialEpisode: destination.episode,
+                                providerManager: providerManager, persistence: persistence, metadata: metadata) {
+                    await loadContinueWatching()
+                }
             }
         }
     }
@@ -158,7 +170,7 @@ public struct HomeView: View {
         isLoading = true
         loadError = nil
         defer { isLoading = false }
-        continueWatching = (await persistence.loadWatchProgress()).filter { $0.shouldResume }
+        await loadContinueWatching()
         do { trendingMovies = try await providerManager.fetchCatalog(category: .popularMovies) }
         catch { if !Task.isCancelled { loadError = error.localizedDescription } }
         guard !Task.isCancelled else { return }
@@ -167,5 +179,11 @@ public struct HomeView: View {
         guard !Task.isCancelled else { return }
         do { cloudTorrents = try await providerManager.fetchCatalog(category: .debridCloud) }
         catch { if !Task.isCancelled { loadError = error.localizedDescription } }
+    }
+
+    private func loadContinueWatching() async {
+        let entries = await persistence.loadContinueWatching()
+        guard !Task.isCancelled else { return }
+        continueWatching = Array(entries.prefix(20))
     }
 }

@@ -15,6 +15,8 @@ public struct UserWatchProgress: Identifiable, Codable, Sendable, Equatable {
     public var durationSeconds: Double
     public var lastWatchedDate: Date
     public var isCompleted: Bool
+    public var lastCompletedDate: Date?
+    public let episode: Episode?
     
     public init(
         mediaItemId: String,
@@ -28,7 +30,9 @@ public struct UserWatchProgress: Identifiable, Codable, Sendable, Equatable {
         positionSeconds: Double,
         durationSeconds: Double,
         lastWatchedDate: Date = Date(),
-        isCompleted: Bool = false
+        isCompleted: Bool = false,
+        lastCompletedDate: Date? = nil,
+        episode: Episode? = nil
     ) {
         self.mediaItemId = mediaItemId
         self.mediaTitle = mediaTitle
@@ -42,26 +46,41 @@ public struct UserWatchProgress: Identifiable, Codable, Sendable, Equatable {
         self.durationSeconds = durationSeconds
         self.lastWatchedDate = lastWatchedDate
         self.isCompleted = isCompleted
+        self.lastCompletedDate = lastCompletedDate
+        self.episode = episode
     }
     
     public var progressFraction: Double {
-        guard durationSeconds > 0 else { return 0 }
+        guard positionSeconds.isFinite, durationSeconds.isFinite, durationSeconds > 0 else { return 0 }
         return min(max(positionSeconds / durationSeconds, 0), 1.0)
     }
     
     public var shouldResume: Bool {
-        // Resume if watched > 15s and less than 92%
-        positionSeconds > 15 && progressFraction < 0.92
+        !isCompleted && positionSeconds.isFinite && positionSeconds > 0
     }
+
+    public var hasBeenWatched: Bool { isCompleted || lastCompletedDate != nil }
     
     public var formattedRemainingTime: String {
-        guard durationSeconds > positionSeconds else { return "" }
-        let remaining = Int(durationSeconds - positionSeconds)
+        let seconds = durationSeconds - positionSeconds
+        guard seconds.isFinite, seconds > 0, seconds < Double(Int.max) else { return "" }
+        let remaining = Int(seconds)
+        if remaining < 60 { return "\(remaining)s left" }
         let mins = (remaining % 3600) / 60
         let hours = remaining / 3600
         if hours > 0 {
             return "\(hours)h \(mins)m left"
         }
         return "\(mins)m left"
+    }
+
+    /// Older records stored the episode identifier and S/E code, without the episode object.
+    var savedEpisode: Episode? {
+        if let episode { return episode }
+        guard let episodeId, let episodeCode else { return nil }
+        let parts = episodeCode.uppercased().split(separator: "E")
+        guard parts.count == 2, parts[0].hasPrefix("S"),
+              let season = Int(parts[0].dropFirst()), let number = Int(parts[1]) else { return nil }
+        return Episode(id: episodeId, seasonNumber: season, episodeNumber: number, title: episodeTitle ?? "Episode \(number)")
     }
 }

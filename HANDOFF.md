@@ -1,4 +1,27 @@
-# AetherMedia public-build checkpoint
+# AetherMedia handoff
+
+## In progress — 0.3.7
+
+Base: public main `5810647386158a6191db09ebdbcc9d1856bc5ef1` (verified 0.3.6 / build 9). The working source hashes match the published tree at the start of this update. The owner requested Seren removal, durable Continue Watching with next unwatched items, and reliable MKV controls and failure recovery.
+
+Initial trace:
+
+- Seren has its own adapter, settings view and source filter. Its file also contains the episode-token matcher used by Red Light and Real-Debrid. Preserve that exact shared matcher when removing Seren.
+- `PlaybackEngine.swift` cleared progress on EOF, saved incomplete data with a 92% completion threshold, and could write startup time over a resume position. Home filtered for partial progress and lost the exact episode when opening the detail view.
+- `ExtendedPlaybackController.swift` started before the SwiftUI video surface attached and consumed the resume request as soon as a media length appeared, even if VLC could not yet seek. It used only media metadata length and left early stops/loading hangs without a useful recovery path.
+- The catalogue currently has no movie collection feed. Use explicit ordered movies when present in the app's metadata. Finish standalone films without inventing a sequel.
+- Plan: deterministic simulator tests through actual picker, player and relaunch, plus the real public-fixture Red Light discovery check. Report real-account and physical-device results separately. An exact failing phone stream URL or diagnostic was not supplied.
+
+
+### Implementation checkpoint
+
+- Removed the Seren registry entry, adapter, settings, picker chip and its tests. Moved the episode release token matcher to `Core/Models/EpisodeReleaseMatcher.swift`, used by Red Light and Real-Debrid.
+- `UserWatchProgress.swift`, `ContinueWatchingEntry.swift`, `MediaItem.swift`, and `PersistenceService.swift` preserve legacy progress, retain completed history and derive one resume/next entry per title or known collection. `watch_contexts.json` stores resolved episode lists and explicit collection order. Home and media detail route the chosen episode and look up its exact resume position when a source is selected.
+- Playback resolves an exact stem when the source omits the extension and uses selected-file, MIME or URL format hints. The player waits for VideoLAN's drawable and seek capabilities, confirms a resume seek, bounds stalls, switches from AVPlayer to VideoLAN on native failure, and exposes source recovery in the player. Checkpoints save during playback, on pause/seek/exit and during scene suspension. EOF records completion.
+- Regenerated the project at version 0.3.7, build 10. Added portable migration/next-item regressions, an actual MP4 decoder/control test, and a separate `AetherMediaPlaybackFlow` simulator suite. The UI suite uses real MP4/MKV bytes via a loopback HTTP range server and controlled metadata, Red Light, and Real-Debrid API responses. It covers failed MKV recovery, pause/seek/skip, resume after relaunch, next season and completed movie removal.
+- Local source credential scan and 93 offline packaging checks pass. Hosted compilation, real public-source discovery, simulator results, and a device archive are pending. Account testing requires an authorized grant; use the opt-in workflow and a public fixture only. Physical-iPhone verification is separate.
+
+## Previous release checkpoint
 
 Version 0.3.6 (9), October 25, 2026. Public source2be86e7d8c53ac1caae9048dc366d655bcdead9d compiled, passed99 active core tests (100 total/1 opt-in skip),112 active iOS tests (115 total/3 opt-in skips), a separate real-network public-source test,92 packaging checks and the arm64 device archive. Device IPA inspection passed; Real-Debrid account and physical-iPhone playback remain unconfirmed.
 
