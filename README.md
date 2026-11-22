@@ -4,7 +4,7 @@ A standalone iOS 17+ media app with a touch interface, Real-Debrid device author
 
 This repository contains only AetherMedia. It starts with a fresh source snapshot and does not include other projects, previous repository history, account data, or old workflow logs.
 
-Version 0.3.7 (build 10) removes Seren, keeps the Red Light source workflow, and adds durable resume and next-up history. VideoLAN starts once its surface is attached, supports seeking and resuming, and lets users return to the source picker after playback failure. The hosted build and simulator results are recorded in [HANDOFF.md](HANDOFF.md).
+Version 0.3.7 (build 10) removes Seren, keeps the Red Light source workflow, and adds durable resume and next-up history. VideoLAN starts once its surface is attached, supports seeking and resuming, and lets users return to the source picker after playback failure. The [hosted build](https://github.com/Kbryce0902/aethermedia-ios/actions/runs/44989628569) passed the core, iPhone simulator and real public discovery tests. The device IPA passed inspection. See [HANDOFF.md](HANDOFF.md) for live account and physical iPhone verification status.
 
 See [app instructions](AetherMedia/README.md), [installation](AetherMedia/INSTALL_IPHONE.md), [current handoff](HANDOFF.md), and [publication review](PUBLICATION_REVIEW.md).
 

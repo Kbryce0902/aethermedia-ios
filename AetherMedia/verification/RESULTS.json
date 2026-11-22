@@ -1,103 +1,109 @@
 {
-  "version": "0.3.6",
-  "build": "9",
-  "source_commit": "2be86e7d8c53ac1caae9048dc366d655bcdead9d",
-  "github_run": "https://github.com/Kbryce0902/aethermedia-ios/actions/runs/40242234176",
-  "job": 121316295909,
-  "toolchain": "Xcode16.4 / Swift6.1.2",
-  "credential_snapshot_scan": "passed,99 build-source files,zero findings",
-  "offline_packaging_checks": 92,
-  "core_total_tests": 100,
-  "core_active_tests": 99,
-  "core_skipped_opt_in_tests": 1,
-  "core_failures": 0,
-  "real_public_source_tests": 1,
-  "real_public_source_failures": 0,
-  "real_public_source_entries": 121,
-  "ios_total_tests": 115,
-  "ios_active_tests": 112,
-  "ios_skipped_opt_in_tests": 3,
-  "ios_failures": 0,
-  "red_light_provider_regression_tests": 13,
-  "source_resolution_regression_tests": 39,
+  "version": "0.3.7",
+  "build": "10",
+  "source_commit": "7df9fa238de060c266d9713ee8a880d0082c539c",
+  "github_run": "https://github.com/Kbryce0902/aethermedia-ios/actions/runs/44989628569",
+  "github_job": 137107649327,
+  "toolchain": "Xcode 16.4 / Swift 6.1.2",
+  "credential_scan_source_files": 107,
+  "credential_findings": 0,
+  "offline_packaging_checks": 93,
+  "core": {
+    "passed": 98,
+    "skipped_opt_in": 1,
+    "failures": 0
+  },
+  "hosted_ios": {
+    "passed": 112,
+    "skipped_opt_in": 3,
+    "failures": 0
+  },
+  "ui_ios": {
+    "passed": 3,
+    "failures": 0,
+    "uses_fixture_metadata_and_debrid_responses": true,
+    "plays_real_media_over_http": true,
+    "verified": [
+      "Red Light normal source picker and production resolver parsing",
+      "MKV CDN HTTP 403 recovery to another source",
+      "MKV pause, scrub, skip forward/back and resume after app process relaunch",
+      "MKV episode completion and next season across app relaunch",
+      "MP4 completion removes the Continue Watching entry across app relaunch"
+    ]
+  },
   "real_decoder_tests": [
-    "MKV/AAC video output and time advancing passed",
-    "MKV/DTS video output and time advancing passed"
+    "AVPlayer MP4 play, pause, seek, skips and reading/reapplying resume",
+    "VideoLAN Matroska/AAC and Matroska/DTS video output and advancing time"
   ],
-  "device_archive": "passed,arm64 iOS17+",
-  "ipa_bytes": 20201922,
-  "ipa_sha256": "66b1fbaf632902514adf04835e61ddec22de1bf872d0b1f46bf8970f4d92b246",
-  "embedded_vlckit_sha256": "456334664f2ed1964d563747d2c868169c2a6bf4fbb2e28ed1dfaba2e8bb34e9",
-  "device_ipa_artifact": 12617725708,
-  "artifact_zip_sha256": "83874fe0d118060b7220f9c4c951e8be4711e54a5e531fac20274de97f3bb914",
-  "public_source_report_artifact": 12617640880,
-  "public_source_report_zip_sha256": "1072da570a764c358c20adee17c17b47b247a26d15dc27ba6014ea7644f626ae",
-  "ios_results_artifact": 12616894404,
-  "ios_results_zip_sha256": "668eaa9899d60d6e37b62db78c8267be571ac8a1d1362e467996a930dadf73a7",
-  "signing": "unsigned,SideStore re-signing required",
-  "physical_iPhone_playback": "not yet tested for0.3.6",
-  "live_account_playback": "not reached; no new account grant or cloud mutation in0.3.6 source discovery test",
-  "red_light_scope": "Independent native HTTP source services, dedicated browser/settings and unique episode pack resolution. Full Kodi Python, Coco/Gears external packs, Diggz skins, list/account integrations and arbitrary ZIP add-ons are not implemented.",
-  "source_service_results": [
-    {
-      "accepted": 81,
-      "id": "comet",
-      "name": "Comet",
-      "received": 91,
-      "status": "responded"
-    },
-    {
-      "accepted": 25,
-      "id": "mediafusion",
-      "name": "MediaFusion",
-      "received": 25,
-      "status": "responded"
-    },
-    {
-      "accepted": 4,
-      "id": "piratebay",
-      "name": "PirateBay / APIBay",
-      "received": 7,
-      "status": "responded"
-    },
-    {
-      "accepted": 0,
-      "id": "torrentdownloads",
-      "message": "The index did not return a valid RSS feed.",
-      "name": "Torrent Downloads",
-      "received": 0,
-      "status": "failed"
-    },
-    {
-      "accepted": 7,
-      "id": "torrentio",
-      "name": "Torrentio",
-      "received": 8,
-      "status": "responded"
-    },
-    {
-      "accepted": 4,
-      "id": "torz",
-      "name": "StremThru Torz",
-      "received": 4,
-      "status": "responded"
-    },
-    {
-      "accepted": 0,
-      "id": "zilean",
-      "name": "Zilean",
-      "received": 0,
-      "status": "responded"
-    }
-  ],
-  "aiostreams_live_instance": "not tested; isolated protocol/credential parsing tests passed",
-  "public_snapshot": "Only reviewed AetherMedia files; fresh public repository history; no other project files/private ancestor commits",
-  "billing_settings_changed": false,
-  "latest_live_account_test": {
-    "run": 40235605030,
-    "result": "authorization_not_completed_in_time",
-    "account_or_cloud_requests": false,
-    "playback_reached": false,
-    "cleanup": "passed"
-  }
+  "red_light_public_check": {
+    "passed": true,
+    "entries_accepted": 135,
+    "services_with_entries": 5,
+    "services": [
+      {
+        "accepted": 84,
+        "id": "comet",
+        "name": "Comet",
+        "received": 96,
+        "status": "responded"
+      },
+      {
+        "accepted": 24,
+        "id": "mediafusion",
+        "name": "MediaFusion",
+        "received": 25,
+        "status": "responded"
+      },
+      {
+        "accepted": 4,
+        "id": "piratebay",
+        "name": "PirateBay / APIBay",
+        "received": 7,
+        "status": "responded"
+      },
+      {
+        "accepted": 0,
+        "id": "torrentdownloads",
+        "message": "The index did not return a valid RSS feed.",
+        "name": "Torrent Downloads",
+        "received": 0,
+        "status": "failed"
+      },
+      {
+        "accepted": 17,
+        "id": "torrentio",
+        "name": "Torrentio",
+        "received": 23,
+        "status": "responded"
+      },
+      {
+        "accepted": 6,
+        "id": "torz",
+        "name": "StremThru Torz",
+        "received": 7,
+        "status": "responded"
+      },
+      {
+        "accepted": 0,
+        "id": "zilean",
+        "name": "Zilean",
+        "received": 0,
+        "status": "responded"
+      }
+    ],
+    "report": "redlight-public-source-44989628569.json",
+    "uses_real_debrid_account": false
+  },
+  "device_archive": "arm64 iOS device archive and IPA inspection passed",
+  "ipa_bytes": 20271915,
+  "ipa_sha256": "5d1ef07f96fefe411c056e42cfcd488bd8ab99c77d0d9d42010e5a3339201970",
+  "ipa_artifact": 14741782022,
+  "ipa_artifact_sha256": "777dadabdbc59830bbbd0713a9e20e314999ce09695110fe425e5a1317c9645f",
+  "ios_results_artifact": 14742200150,
+  "public_source_report_artifact": 14741114497,
+  "signing": "Unsigned device IPA. SideStore signs it on installation.",
+  "live_account_resolve_and_playback": "Pending fresh owner device approval. Simulator resolver and playback passed with controlled API responses.",
+  "physical_iphone": "Pending installation and device verification.",
+  "failing_stream_scope": "Reproduced extensionless Red Light hint resolution and an HTTP 403 MKV failure with controlled fixtures. No original failing iPhone stream or device log was available.",
+  "movie_collections": "Uses an explicit ordered collection attached to a movie. Current Cinemeta catalogue has no collection order."
 }

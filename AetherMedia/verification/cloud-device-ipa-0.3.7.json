@@ -1,0 +1,22 @@
+{
+  "version": "0.3.7",
+  "bundle_version": "10",
+  "bundle_identifier": "com.kellen.aethermedia",
+  "size_bytes": 20271915,
+  "sha256": "5d1ef07f96fefe411c056e42cfcd488bd8ab99c77d0d9d42010e5a3339201970",
+  "cpu": "arm64",
+  "mach_o_platform": "iOS device",
+  "minimum_ios": "17.0",
+  "archive_crc": "passed",
+  "device_binary_validation": "passed",
+  "vlckit_framework_embedded": true,
+  "vlckit_device_arm64": true,
+  "vlckit_sha256": "456334664f2ed1964d563747d2c868169c2a6bf4fbb2e28ed1dfaba2e8bb34e9",
+  "third_party_notices_bundled": true,
+  "has_code_signature_load_command": false,
+  "has_embedded_profile": false,
+  "signing_status": "Unsigned; requires SideStore re-signing",
+  "source_commit": "7df9fa238de060c266d9713ee8a880d0082c539c",
+  "github_run": "https://github.com/Kbryce0902/aethermedia-ios/actions/runs/44989628569",
+  "physical_device_playback": "Not yet tested on physical iPhone for 0.3.7; public source discovery does not establish RD account resolution or playback."
+}

@@ -1,6 +1,23 @@
 # AetherMedia handoff
 
-## In progress — 0.3.7
+## 0.3.7 (build 10) — verified device build
+
+
+The [0.3.7 public build](https://github.com/Kbryce0902/aethermedia-ios/actions/runs/44989628569) passed at source `7df9fa238de060c266d9713ee8a880d0082c539c`. The unsigned device IPA was inspected and saved for SideStore. Bundle `com.kellen.aethermedia`, arm64, iOS 17+, 20,271,915 bytes, SHA-256 `5d1ef07f96fefe411c056e42cfcd488bd8ab99c77d0d9d42010e5a3339201970`. It includes the arm64 VLCKit framework and LGPL notices. Simulator fixtures and the debug test launch mode are absent from the device package.
+
+### Verified
+
+- 98 active portable tests, 112 active iOS hosted tests and 3 iPhone simulator UI tests passed. Optional account and public source tests were skipped in the default suites and the real public source check ran separately. All 93 packaging checks and the arm64 archive passed. See `AetherMedia/verification/RESULTS.json`.
+- The simulator opened Red Light through Home, selected sources, called the production discovery and Real-Debrid resolution code with controlled API responses, and played actual video from a loopback HTTP range server. A resolved but blocked MKV returned HTTP 403 and the player let the test choose another source. The good MKV could pause, skip both ways, scrub and resume after an actual process termination and relaunch. A separate playback test confirmed MP4 play/pause, seek, skip and reapplication of stored resume. MKV/AAC and MKV/DTS produced decoded video and advancing time.
+- The UI suite verified an episode finishing and the first episode of the next season appearing after relaunch. It verified finished standalone movie removal from the rail. Persistence tests verified that completed history survives, legacy progress still opens the exact episode, previously watched/unaired episodes are skipped, and an explicit ordered movie collection advances.
+- Real Red Light public discovery returned 135 accepted entries across five services for Big Buck Bunny. Zilean returned an empty list and Torrent Downloads returned invalid RSS. Neither blocked the source check. The exact counts and failures are in `AetherMedia/verification/redlight-public-source-44989628569.json`.
+
+### Still to verify on an iPhone
+
+- Use the same SideStore signing account to install over the existing app, then play a Red Light source through the user's Real-Debrid account. A fresh account authorization is required for a separate live simulator test. The real discovery run did not log in or resolve a debrid link. The simulator's resolver checks used fixture responses.
+- Try an original MKV that failed on the phone, exercise pause/scrub/skip and resume after reopening. The tested failure used a controlled HTTP 403. No URL or device log for the original failure was supplied. Hardware codec profiles and server seek support can differ.
+- Already saved legacy progress migrates. History deleted at EOF by older versions cannot be reconstructed. Movie next-up requires an explicit collection supplied to the app. Cinemeta currently provides no collection order.
+
 
 Base: public main `5810647386158a6191db09ebdbcc9d1856bc5ef1` (verified 0.3.6 / build 9). The working source hashes match the published tree at the start of this update. The owner requested Seren removal, durable Continue Watching with next unwatched items, and reliable MKV controls and failure recovery.
 
@@ -19,7 +36,13 @@ Initial trace:
 - `UserWatchProgress.swift`, `ContinueWatchingEntry.swift`, `MediaItem.swift`, and `PersistenceService.swift` preserve legacy progress, retain completed history and derive one resume/next entry per title or known collection. `watch_contexts.json` stores resolved episode lists and explicit collection order. Home and media detail route the chosen episode and look up its exact resume position when a source is selected.
 - Playback resolves an exact stem when the source omits the extension and uses selected-file, MIME or URL format hints. The player waits for VideoLAN's drawable and seek capabilities, confirms a resume seek, bounds stalls, switches from AVPlayer to VideoLAN on native failure, and exposes source recovery in the player. Checkpoints save during playback, on pause/seek/exit and during scene suspension. EOF records completion.
 - Regenerated the project at version 0.3.7, build 10. Added portable migration/next-item regressions, an actual MP4 decoder/control test, and a separate `AetherMediaPlaybackFlow` simulator suite. The UI suite uses real MP4/MKV bytes via a loopback HTTP range server and controlled metadata, Red Light, and Real-Debrid API responses. It covers failed MKV recovery, pause/seek/skip, resume after relaunch, next season and completed movie removal.
-- Local source credential scan and 93 offline packaging checks pass. Hosted compilation, real public-source discovery, simulator results, and a device archive are pending. Account testing requires an authorized grant; use the opt-in workflow and a public fixture only. Physical-iPhone verification is separate.
+- Local source credential scan and 93 offline packaging checks pass. Hosted build and simulator results are shown above. Live account testing requires a fresh authorized grant and uses the opt-in workflow with a public fixture.
+
+### Build checkpoints
+
+- Source: `7df9fa238de060c266d9713ee8a880d0082c539c`. [Run 44989628569](https://github.com/Kbryce0902/aethermedia-ios/actions/runs/44989628569).
+- Portable tests, real Red Light public discovery, iOS hosted tests, source picker/player/relaunch UI tests, and the device archive passed. Inspected IPA saved and delivered.
+- Verified separately that Red Light's Comet instance currently returns WebTorrent's exact public Big Buck Bunny torrent. Live Real-Debrid testing needs the owner to approve a new device code. The last account authorization in the previous release had expired.
 
 ## Previous release checkpoint
 

@@ -38,8 +38,8 @@
     },
     {
       "path": "AetherMedia/INSTALL_IPHONE.md",
-      "bytes": 1809,
-      "sha256": "04b940f341a39daa96ce7a72959f60b5bec124850c90fe150aeb669a6ed9f171"
+      "bytes": 1954,
+      "sha256": "2ef90945ba0b1de2d1ad4a6abee700e7ec8a0bf72061df30dc500bf7db120c30"
     },
     {
       "path": "AetherMedia/Package.swift",
@@ -48,8 +48,8 @@
     },
     {
       "path": "AetherMedia/README.md",
-      "bytes": 3754,
-      "sha256": "a9869eae26c66691bbd4c2e4b01e4f139f0d913c8d9e322a1a875c7587970cec"
+      "bytes": 4097,
+      "sha256": "c9a50977b1ef3a7a342f0fbca404f3e326d17ad03043393a1938ac799b6b3b2d"
     },
     {
       "path": "AetherMedia/Resources/Assets.xcassets/AccentColor.colorset/Contents.json",
@@ -493,8 +493,8 @@
     },
     {
       "path": "AetherMedia/verification/RESULTS.json",
-      "bytes": 3604,
-      "sha256": "ff6529700e474b11498926c30fb2922b427bfcfaa3882e57ec4ed10ce2aee199"
+      "bytes": 3623,
+      "sha256": "d867c1aa98e24c19fde3acf444bdfdd5f3cf2e2d06e5fad860c6deacf3641a5f"
     },
     {
       "path": "AetherMedia/verification/cloud-device-ipa-0.3.5.json",
@@ -507,6 +507,11 @@
       "sha256": "3feba7b21e2dd4a565029062c8374b9b3d252d9df356e5fb025881944e7dde64"
     },
     {
+      "path": "AetherMedia/verification/cloud-device-ipa-0.3.7.json",
+      "bytes": 994,
+      "sha256": "357597a90597acc15a21a6788df1590c7e53d960bef2a4516b9e5b3775b5e427"
+    },
+    {
       "path": "AetherMedia/verification/live-real-debrid-40235605030.json",
       "bytes": 23128,
       "sha256": "b9a356c3f236eb85f41da52935ffb173d209d6d01e806141124044ccaa6579cf"
@@ -517,9 +522,14 @@
       "sha256": "6281eb43657775cc50ed751535b008bc29f7b35bd7730427f4d23eed0a08c79a"
     },
     {
+      "path": "AetherMedia/verification/redlight-public-source-44989628569.json",
+      "bytes": 1340,
+      "sha256": "ea1ad93c1b0078b50739b709475974294326a38a03df68587ce8130ce4ebd631"
+    },
+    {
       "path": "HANDOFF.md",
-      "bytes": 13854,
-      "sha256": "609883bb37ed4c2d174c7d056acbec5ba430fbf7d9d53643754ec4af5ac8a1e9"
+      "bytes": 17395,
+      "sha256": "67d4b0e75845768a6d492db2a5b96604c20e84abed3cd0f5f04f04baa0f04712"
     },
     {
       "path": "PUBLICATION_REVIEW.md",
@@ -528,8 +538,8 @@
     },
     {
       "path": "README.md",
-      "bytes": 1674,
-      "sha256": "70dfd83dc0be2d4e906386ebbd7770d2801538c6c197f21ed059071887966daf"
+      "bytes": 1872,
+      "sha256": "605e63aee3d1330a987cd80af911aab36bc3e5f1263a95b6a6b9026266d45afe"
     }
   ]
 }
