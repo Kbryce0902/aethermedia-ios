@@ -1,5 +1,5 @@
 {
-  "version": "0.3.7 (10)",
+  "version": "0.4.0 (11)",
   "files": [
     {
       "path": ".github/workflows/aethermedia-ios.yml",
@@ -23,8 +23,8 @@
     },
     {
       "path": "AetherMedia/AetherMedia.xcodeproj/project.pbxproj",
-      "bytes": 40140,
-      "sha256": "43f78b73d264c1d9a4cdb5a8315c00a1ff27a575f6cb0f648659ee3ecf776dcc"
+      "bytes": 42057,
+      "sha256": "0fe66007d9bd1d686ec102aeb6d7593b72276215eef7336b1a56bb2ec954ef23"
     },
     {
       "path": "AetherMedia/AetherMedia.xcodeproj/xcshareddata/xcschemes/AetherMedia.xcscheme",
@@ -38,8 +38,8 @@
     },
     {
       "path": "AetherMedia/INSTALL_IPHONE.md",
-      "bytes": 1954,
-      "sha256": "2ef90945ba0b1de2d1ad4a6abee700e7ec8a0bf72061df30dc500bf7db120c30"
+      "bytes": 1225,
+      "sha256": "da3e62b8a6df139a267512c2e14d28df56b4a0f6952c5987010afd71d528f816"
     },
     {
       "path": "AetherMedia/Package.swift",
@@ -48,8 +48,8 @@
     },
     {
       "path": "AetherMedia/README.md",
-      "bytes": 4097,
-      "sha256": "c9a50977b1ef3a7a342f0fbca404f3e326d17ad03043393a1938ac799b6b3b2d"
+      "bytes": 1898,
+      "sha256": "4a3c32a0228a9deb5e53728bc291cf37e8fbc7ba9b9d037d9d1b7125cd8c5446"
     },
     {
       "path": "AetherMedia/Resources/Assets.xcassets/AccentColor.colorset/Contents.json",
@@ -83,8 +83,8 @@
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/App/AetherMediaApp.swift",
-      "bytes": 727,
-      "sha256": "039613cd146a250ae4869d9af1a2483bfea8c87d23e421f94af1cee55684a338"
+      "bytes": 1075,
+      "sha256": "656a58c7700ba3f21e5e460f1a85185feac16e871a0ff0e3d432d0505ddafa32"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/App/PlaybackFlowFixture.swift",
@@ -98,8 +98,8 @@
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/Core/Models/Episode.swift",
-      "bytes": 1177,
-      "sha256": "27cb8634e578b411c00c5522669b739ab096466b1a744066b6ef4fae6fd9e5a7"
+      "bytes": 1643,
+      "sha256": "42490674ebfd35f307a341e2d5e8b2e9dcc35bbc23d1b4a375ce4be36bc85c10"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/Core/Models/EpisodeReleaseMatcher.swift",
@@ -108,13 +108,13 @@
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/Core/Models/MediaDetails.swift",
-      "bytes": 3900,
-      "sha256": "a07d233559b02c0152fe60929ecdc68afeea62d7bbed16bf8ee840f221dad493"
+      "bytes": 4433,
+      "sha256": "731faa11438f6e7d9631a0d2ec78534e8cbf589bec3ecf838eb7c250a5fe8fd2"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/Core/Models/MediaItem.swift",
-      "bytes": 2011,
-      "sha256": "3e32a8e9f1e5fca3b49598ce9a3bfc1f90458d1d6c954ab5d4ba81c057fc38d8"
+      "bytes": 2206,
+      "sha256": "b7f84ad061ddae0175fe59963ec389f60a26cab161cc0cb182020c7b6f2e1e98"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/Core/Models/MediaType.swift",
@@ -133,8 +133,8 @@
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/Core/Models/SourceStream.swift",
-      "bytes": 8189,
-      "sha256": "d05f63c5a97a2f8149592e6f428213108ad81b320d887046ce1a73c17429b0ed"
+      "bytes": 8296,
+      "sha256": "1fe7ab2ac49f1233975362f524aa872edbbda930865d546a6dc9ff21a9683e3a"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/Core/Models/UserWatchProgress.swift",
@@ -148,8 +148,8 @@
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/Core/Persistence/PersistenceService.swift",
-      "bytes": 9935,
-      "sha256": "572b74b5d46e0b8b096be6dcd5c97f4bb6df4ee5dcfe2ee40a6e88ce2b05a898"
+      "bytes": 10712,
+      "sha256": "3300f69782713a215f94591ff26cb1e8aa1c82200b7577d0b721da2344ec7691"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/Core/Security/KeychainService.swift",
@@ -157,14 +157,19 @@
       "sha256": "19fcae8c41761b30d780eade81d1b6145a01c838538ef73836e7870c219d0455"
     },
     {
+      "path": "AetherMedia/Sources/AetherMedia/Services/Metadata/CataloguePlan.swift",
+      "bytes": 4527,
+      "sha256": "f4217a41620d18152a8cfc852ed7e4f7648018c46169f3849f039d8434d507c4"
+    },
+    {
       "path": "AetherMedia/Sources/AetherMedia/Services/Metadata/StremioMetadataClient.swift",
-      "bytes": 6159,
-      "sha256": "2d4f2fd715b485468c8e9b91d7afb79eb41f272c8a14f614408f1e93a71bdb68"
+      "bytes": 14877,
+      "sha256": "7c44d395f59e2d4616ec42cd18437b2beebec0a89eb2402cc6d09637727f9b35"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/Services/Playback/ExtendedPlaybackController.swift",
-      "bytes": 10806,
-      "sha256": "8d2aff047ff474adc1a95b3d8eb338fb966461066b54825e699ae0fd8d016dbe"
+      "bytes": 13245,
+      "sha256": "aff37d4f0f4800545fea010f7aa803fe1110ff3309714cc352912fd1c093cf4a"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/Services/Playback/FormatSupportEvaluator.swift",
@@ -173,13 +178,18 @@
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/Services/Playback/PlaybackEngine.swift",
-      "bytes": 19582,
-      "sha256": "e30734a25d0b3bfa1dc7939d8adecf08d6c4068542cc3433fc318d6da4cf7533"
+      "bytes": 25763,
+      "sha256": "a67cf70f9ec9e512bd7eead514a088ae017b05bfa51cd8a57a22e33dd92b2327"
+    },
+    {
+      "path": "AetherMedia/Sources/AetherMedia/Services/Providers/AutomaticPlayback.swift",
+      "bytes": 8584,
+      "sha256": "31a98abd17f4fcd2a062f9d7762930095db43b16a642fbaebaf7f6040060a4ec"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/Services/Providers/BuiltInTorrentioProvider.swift",
-      "bytes": 4233,
-      "sha256": "08576ae3a1b268046867a641fae355a7a252eb683e45b9fe48820e39d537e4a2"
+      "bytes": 4636,
+      "sha256": "fc3454670440e72a853e5632e8f533c66ac3f6dfa9de1230a9d72f3d25afcd1d"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/Services/Providers/DebridCloudProvider.swift",
@@ -198,28 +208,33 @@
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/Services/Providers/ProviderManager.swift",
-      "bytes": 7308,
-      "sha256": "9d7bf6209b02d2cc58804accf629512446296a876874ba7674f49e89499aa52e"
+      "bytes": 9581,
+      "sha256": "c17c13883825eef17e980eac5f387bf5df3792560760a0eccfe2f5cd20746298"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/Services/Providers/RedLightConfiguration.swift",
-      "bytes": 5041,
-      "sha256": "5a79d1bb9c5f41c5ceb28ed5b88f4e2d9a85778fce0cbdc62e00c1427ea78ea0"
+      "bytes": 5722,
+      "sha256": "e1546253abc83cd22346850566093b4752ae53ab1ff8e54ae46abd5e370fc265"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/Services/Providers/RedLightProvider.swift",
-      "bytes": 1894,
-      "sha256": "005035d32dd451162ce45fdad67bdb5b6cb7cdb3bad2439acf0047fd4bfd1268"
+      "bytes": 1886,
+      "sha256": "4df16faf245696c3a2573885221a56459a4bd08cf0f8c19affc4bffd32756e3d"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/Services/Providers/RedLightSourceClient.swift",
-      "bytes": 26907,
-      "sha256": "cad9dde71e4c9c5598baa932eb2f3d2f981c4b7ec76e659552ff9a82826cf336"
+      "bytes": 38488,
+      "sha256": "2f2517a03313e6d8d0b6f41a1fdf55ac8821d49a1702ef31cd1895af1abc1a7f"
+    },
+    {
+      "path": "AetherMedia/Sources/AetherMedia/Services/Providers/StreamRanking.swift",
+      "bytes": 9991,
+      "sha256": "dfe0ac21e41948927f4ad1c94aaae5f68d27a2faf768cdf3150ec409c853bd61"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/Services/RealDebrid/RealDebridClient.swift",
-      "bytes": 30367,
-      "sha256": "df6505e3c5b31343e4afdfb33048be95ebaab4783f014d939105ed5772599801"
+      "bytes": 31048,
+      "sha256": "e760d8f5740606db06ea3d66e8ab9dffce2dcd9a6f47429b50f65356da54e354"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/Services/RealDebrid/RealDebridRequestFailure.swift",
@@ -233,13 +248,13 @@
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/UI/DesignSystem/AetherTabBar.swift",
-      "bytes": 2343,
-      "sha256": "8c36e7f4f1047319c4116b368311bcbf8bb58f54ce6752d624b59ea87287aa8c"
+      "bytes": 727,
+      "sha256": "3d8d7fb7c85edad548fd3d5c4836c60f3a7d8205a3d5da2cca0994305f7736d0"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/UI/DesignSystem/ArtworkCard.swift",
-      "bytes": 8872,
-      "sha256": "eb1afdd381ac678e248fc6635178a065e0c74cd4807f8abdd2b682c087142094"
+      "bytes": 6454,
+      "sha256": "07be3b9edc53acdfd7533c5a707e555bf026a60ae740eda7515ba09368582dc5"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/UI/DesignSystem/EmptyAndErrorStates.swift",
@@ -258,8 +273,8 @@
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/UI/MainTabView.swift",
-      "bytes": 843,
-      "sha256": "1890ec9cf243e9500363ba88af240877ec5f13f15dcb5e4787103ad509a653db"
+      "bytes": 1001,
+      "sha256": "9ebb93edf3ee32ad7b2c391cd8f46758185005091e36bc4545fa9e0df0e8d1a8"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/UI/Views/Auth/DeviceAuthorizationView.swift",
@@ -268,8 +283,8 @@
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/UI/Views/Detail/MediaDetailView.swift",
-      "bytes": 15076,
-      "sha256": "4f3d4b61b4ebbb30335431d307323994ef0050bcdeeb30aa70041240370c8ab5"
+      "bytes": 14439,
+      "sha256": "e4d3acb6b5cd593af7734aa5d47e65ca9601f18cbd0d419c7e72e60e14f9fb8e"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/UI/Views/Detail/SourceSelectionModel.swift",
@@ -282,19 +297,24 @@
       "sha256": "4202fa42d9d8920e1d05f636aff9f437691492a298277d68760874cf07f23412"
     },
     {
+      "path": "AetherMedia/Sources/AetherMedia/UI/Views/Detail/WatchSessionView.swift",
+      "bytes": 9933,
+      "sha256": "2581384e1bec2ecba53e195af6fddd33978b342f074bd66efaee69f649a40455"
+    },
+    {
       "path": "AetherMedia/Sources/AetherMedia/UI/Views/Home/HomeView.swift",
-      "bytes": 8739,
-      "sha256": "842384f7c9cc37cd093ffcd81485f5413b9a3bcd4e5edea90fa863be927e599f"
+      "bytes": 15146,
+      "sha256": "6e6b887c661be8f4edf04665ddc43a9541673a2230459dac644ab29f68eee81f"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/UI/Views/Home/RedLightBrowserView.swift",
-      "bytes": 4036,
-      "sha256": "5bcc0099000f363d00446c283a7a485de97ed3507867ee9fc29ad042e4f76509"
+      "bytes": 4221,
+      "sha256": "ca35c3ab76e1ba5c7247f3ef89325a8752613c7993267f282d10a39776a58401"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/UI/Views/Library/LibraryView.swift",
-      "bytes": 10733,
-      "sha256": "7a6f534c3340087a18136056658b84fdb554b9af3dbba682121c79d7ec3d52e5"
+      "bytes": 11276,
+      "sha256": "89003dc1a125caf688a3deb8a472b40e8348bbec244459374299f13ea04c2208"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/UI/Views/Library/MagnetImportSheet.swift",
@@ -303,33 +323,38 @@
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/UI/Views/Player/ExtendedVideoPlayer.swift",
-      "bytes": 5698,
-      "sha256": "c191ca047e80f8303ce88874c7f74233dd0e69cd39fbfac8cda1fe00b2d80256"
+      "bytes": 6278,
+      "sha256": "97e0fb9db9fd85e41ca2be28ce5c4c694c26b28cf5fc98104da9932ddb57b291"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/UI/Views/Player/PlayerView.swift",
-      "bytes": 4984,
-      "sha256": "addb88168730df0b657a9f578d0c432bc961b08ad3fdda0e14a0de7d817abbf3"
+      "bytes": 16062,
+      "sha256": "988c98d0915df06d627952e330d631e332998baf410c586ac9229c9f307e2919"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/UI/Views/Search/SearchView.swift",
-      "bytes": 7249,
-      "sha256": "30ffbceb2162d241a274730c7b65c91893a38cb7fe7bbbedbbb5d72e23e22bcd"
+      "bytes": 6657,
+      "sha256": "d95df2b28e1afe862d57103ea8ad25f64224f8468d6d0ea8e45446078c75dc73"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/UI/Views/Settings/RedLightSettingsView.swift",
-      "bytes": 3986,
-      "sha256": "3f8aa8f09da79f92446bfa4b620a2bba737e8e35e43c76be8edc3e689d235c87"
+      "bytes": 4559,
+      "sha256": "e44227fe804ac29e5070cb6a349914995de5617f926b56c129efe38f67215e12"
     },
     {
       "path": "AetherMedia/Sources/AetherMedia/UI/Views/Settings/SettingsView.swift",
-      "bytes": 10187,
-      "sha256": "651d1ef1afb89ba9c212b610e27ebb5b11854c9183ea0acad587762e78be1a2f"
+      "bytes": 13991,
+      "sha256": "b056730ed56ded7fb609478445b1515b0c72069aad845c1591efdcb9685dcbdd"
+    },
+    {
+      "path": "AetherMedia/Tests/AetherMediaTests/AutomaticPlaybackTests.swift",
+      "bytes": 17215,
+      "sha256": "6f1ab078e8b282a099ab3994e01c171c5b2f0fc734663cae7fa952c7bbad64bb"
     },
     {
       "path": "AetherMedia/Tests/AetherMediaTests/ExtendedPlaybackTests.swift",
-      "bytes": 2153,
-      "sha256": "1293cb22879b382f0ea7fafc9db790f0ae17d6ff63c03b5ddb8aaba279c1c43c"
+      "bytes": 3251,
+      "sha256": "fa46e1d8d95e8c80600dbad5b793f45d725f3777fdd31b9c7114addc57639b9c"
     },
     {
       "path": "AetherMedia/Tests/AetherMediaTests/Fixtures/controls.mkv",
@@ -363,8 +388,8 @@
     },
     {
       "path": "AetherMedia/Tests/AetherMediaTests/LiveRealDebridTests.swift",
-      "bytes": 23230,
-      "sha256": "7016995a57109602b0135a55da86c51b796b38b1b7045babaa75421b95cb589b"
+      "bytes": 23436,
+      "sha256": "5751e2ce590950042ea54217509301ca9b9097c981444265a4a7d2110f45b66d"
     },
     {
       "path": "AetherMedia/Tests/AetherMediaTests/MagnetValidationTests.swift",
@@ -373,8 +398,8 @@
     },
     {
       "path": "AetherMedia/Tests/AetherMediaTests/MetadataProviderTests.swift",
-      "bytes": 3307,
-      "sha256": "b196383e057356e0869f4be3b83aba8cd0ad0da66096b1a4ad753adb769771b7"
+      "bytes": 7825,
+      "sha256": "78aca413d6d2bf0966fea6c49260067967d629251675c9baae2ba7ac22517daf"
     },
     {
       "path": "AetherMedia/Tests/AetherMediaTests/MockRealDebridClient.swift",
@@ -388,13 +413,13 @@
     },
     {
       "path": "AetherMedia/Tests/AetherMediaTests/PersistenceTests.swift",
-      "bytes": 8699,
-      "sha256": "61a110e9050006c5d808747010981565de4b08ddb4e2750098089da2ccf50868"
+      "bytes": 10192,
+      "sha256": "00d581c3f8236f2de45d5565814969591644291a10a2252d6f020f5addf179d1"
     },
     {
       "path": "AetherMedia/Tests/AetherMediaTests/PlaybackEngineTests.swift",
-      "bytes": 5747,
-      "sha256": "7beb2a3bf525d96912eb0e951d2f0a3af95225d6745606b55d46195a62f42880"
+      "bytes": 9465,
+      "sha256": "abe5c692add62e715556ac6a764c8e498bd4856a920469ac59f9af2ee5ec394c"
     },
     {
       "path": "AetherMedia/Tests/AetherMediaTests/ProviderManagerTests.swift",
@@ -408,13 +433,13 @@
     },
     {
       "path": "AetherMedia/Tests/AetherMediaTests/RedLightProviderTests.swift",
-      "bytes": 16328,
-      "sha256": "ab1867ffb395f12e19e1879d8383bc2da8bf08919d19af43109957baf322c34d"
+      "bytes": 26717,
+      "sha256": "be2a67f0531dfd0e1affdb86c52b601cd1013ccc6a93a0d67efcf929a75c6ab1"
     },
     {
       "path": "AetherMedia/Tests/AetherMediaTests/RedLightPublicSourceTests.swift",
-      "bytes": 2328,
-      "sha256": "ea7277f63412310c1950ace4865ab83383075ee56f62e14a8477f3f60ad7cecc"
+      "bytes": 2351,
+      "sha256": "a037fd8d609fb126c98bb5db2414bf448f40b00c05adc3159b901cb81cb62431"
     },
     {
       "path": "AetherMedia/Tests/AetherMediaTests/SourceResolutionRegressionTests.swift",
@@ -433,8 +458,8 @@
     },
     {
       "path": "AetherMedia/Tests/AetherMediaUITests/PlaybackFlowTests.swift",
-      "bytes": 5813,
-      "sha256": "432033e1809e0b6eba8eb97dae055078630a976a07a7a2f8c9c00a3e92d06bd9"
+      "bytes": 6816,
+      "sha256": "a51ef02f3f32816e096a396cf98d4d1c85b75f27771a58521c4d4d58ee60fc65"
     },
     {
       "path": "AetherMedia/docs/SOURCE_COVERAGE.md",
@@ -454,12 +479,12 @@
     {
       "path": "AetherMedia/scripts/generate_xcode_project.py",
       "bytes": 12609,
-      "sha256": "fcd434a33f17b45a764b3b211d3f83d5bd23e7767a32479421f7b42578efc47e"
+      "sha256": "9be0af0a2ae2ee8ac888c2f6bb3428778b7b2709416d38915bd99fd76a907dc4"
     },
     {
       "path": "AetherMedia/scripts/live_simulator_test.py",
-      "bytes": 7070,
-      "sha256": "05ed40e276eb7179c5a0baf01dfbdd6910fe7f039c045240a75db3c4eefb9ea8"
+      "bytes": 8017,
+      "sha256": "819682f65b2e5ea570be86cfc16bd516e4961f4fd3f7ca7f7e75afb2d40b004e"
     },
     {
       "path": "AetherMedia/scripts/package_ipa.py",
@@ -488,13 +513,13 @@
     },
     {
       "path": "AetherMedia/verification/LIVE_TEST_REQUEST.json",
-      "bytes": 599,
-      "sha256": "c447aaf6c3d548c5d288b4d78f1de59a13ccc69c726e29659648721fa1e69362"
+      "bytes": 1080,
+      "sha256": "27500d5711bcf9fc57dae4edf40a86c41b3a288c04c36fffae1f7db5143a0913"
     },
     {
       "path": "AetherMedia/verification/RESULTS.json",
-      "bytes": 3623,
-      "sha256": "d867c1aa98e24c19fde3acf444bdfdd5f3cf2e2d06e5fad860c6deacf3641a5f"
+      "bytes": 2624,
+      "sha256": "726f35b0cc7f0823c25b7cca4eec5b042840d9ebe771f412add6ccdef9768c1f"
     },
     {
       "path": "AetherMedia/verification/cloud-device-ipa-0.3.5.json",
@@ -512,9 +537,19 @@
       "sha256": "357597a90597acc15a21a6788df1590c7e53d960bef2a4516b9e5b3775b5e427"
     },
     {
+      "path": "AetherMedia/verification/cloud-device-ipa-0.4.0.json",
+      "bytes": 919,
+      "sha256": "4a55a7915626c20c078fe5958aa554ac9af6b2f6bc91f9111cab4236d5b4c335"
+    },
+    {
       "path": "AetherMedia/verification/live-real-debrid-40235605030.json",
       "bytes": 23128,
       "sha256": "b9a356c3f236eb85f41da52935ffb173d209d6d01e806141124044ccaa6579cf"
+    },
+    {
+      "path": "AetherMedia/verification/live-real-debrid-49444128102.json",
+      "bytes": 1399,
+      "sha256": "29951fa5e4178f74a69d3f191b9d17c8a76c52f621d6e663230730d27029bca6"
     },
     {
       "path": "AetherMedia/verification/redlight-public-source-40242234176.json",
@@ -527,19 +562,29 @@
       "sha256": "ea1ad93c1b0078b50739b709475974294326a38a03df68587ce8130ce4ebd631"
     },
     {
+      "path": "AetherMedia/verification/redlight-public-source-49446773211.json",
+      "bytes": 1860,
+      "sha256": "be392b4146b9ac20feba1eab58166331773683767390201ef10bd57bde28bbad"
+    },
+    {
+      "path": "CHANGELOG.md",
+      "bytes": 5593,
+      "sha256": "c1f150ae783192c09b473f59788150229068ee768c88cf42d9f6a2bc1ceed073"
+    },
+    {
       "path": "HANDOFF.md",
-      "bytes": 17395,
-      "sha256": "67d4b0e75845768a6d492db2a5b96604c20e84abed3cd0f5f04f04baa0f04712"
+      "bytes": 24712,
+      "sha256": "f2fb01b2f10c5f4fc10d3c3b2ec0ee14f0f0fe986fb7ec471bdffc7cb4f8afe1"
     },
     {
       "path": "PUBLICATION_REVIEW.md",
-      "bytes": 1904,
-      "sha256": "ba0ace583b4f2ce78e48e4fdbe8b6c9b456c559a40793a188bb91bcc93d3bc00"
+      "bytes": 1971,
+      "sha256": "3775e04f2886adb8ac173f9fb51423685d6467a7aa10dbe11714f48693255428"
     },
     {
       "path": "README.md",
-      "bytes": 1872,
-      "sha256": "605e63aee3d1330a987cd80af911aab36bc3e5f1263a95b6a6b9026266d45afe"
+      "bytes": 1908,
+      "sha256": "774bd0f5c518a8a133e536e063ff695b03674678475b4ea673df9a9e2828cbb9"
     }
   ]
 }

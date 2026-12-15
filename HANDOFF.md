@@ -2,6 +2,22 @@
 
 ## 0.4.0 (build 11) · December 14, 2026
 
+### Release verification
+
+[Build 49446773211](https://github.com/Kbryce0902/aethermedia-ios/actions/runs/49446773211) passed at `a82da2729229856669233684522639d30b3bb10f`. Xcode 16.4, Swift 6.1.2, standard public macOS 15 runner. The final documentation and reports do not change built code. See [changelog](CHANGELOG.md), [results](AetherMedia/verification/RESULTS.json) and [installation](AetherMedia/INSTALL_IPHONE.md).
+
+- 100 packaging checks, 128 active portable tests, 147 active hosted iOS tests and all five simulator UI tests passed. The hosted suite includes the core cases. One portable and three hosted opt-in tests were skipped by design. The public and owner-approved checks ran separately.
+- The accessibility correction passed. Autoplay reached the next season and the detail page offered Resume S02E01. The controlled UI runs also verified movie playback without a picker, manual selection, process relaunch, movie and episode completion, an HTTP 403 MKV followed by automatic recovery, pause, seek, skip and resume. Light and dark appearances were exercised. Tests used controlled API responses with actual MP4 and MKV files on a local HTTP server. Hosted tests separately verified MKV/AAC and MKV/DTS output, MP4 controls, weak-network ranking, cancellation, empty results, legacy data decoding, timeout and expired-link recovery.
+- Public discovery accepted 125 entries before deduplication for Big Buck Bunny. Comet 83, MediaFusion 20, APIBay 4, Torrentio 17 and WebTorrent 1. Internet Archive could not read the film metadata, Torrent Downloads returned invalid RSS, Torz and Zilean returned redirects. Maintain the same-origin guard for private configurations. Check service health before revising endpoints. Optional custom and authenticated endpoints and anime sources were not live-tested.
+- The separate live account test below passed before the final accessibility-only app change. No provider, resolution, player engine or account behavior changed afterward. Raw account data and links stayed private.
+- Inspected unsigned archive, arm64 iPhoneOS 17+, bundle `com.kellen.aethermedia`, 20,538,104 bytes. SHA-256 `12eeb049c438cf65b25a7a97c36002187d038c6e2bb18157893eb1fa7efb63ce`. Verified artifact digest, ZIP CRC, device platform, embedded arm64 VideoLAN framework, notices, absence of app signature, profile and simulator fixtures.
+
+### Next physical checks
+
+1. Update in place with the same signing account, bundle mapping and container. Verify Keychain access, My List, history, preferences and profile. A hosted copy may have a different sandbox. Monolith and PersonalSigner installations were not exercised.
+2. Play authorized long-form MP4 and MKV via the account. Measure cold and warm tap-to-first-frame on Wi-Fi, weak networks and cellular. The 3–5 second cached target remains unverified. Confirm stall recovery and exact position under real network changes. Automatic attempts can create up to four cloud entries, which are retained.
+3. Exercise native PiP and AirPlay, background audio, rotation lock, headphones, subtitle and audio choices, Dynamic Type and hardware-specific HEVC, AV1, HDR and Dolby Vision. VideoLAN has no native video PiP or AirPlay. Seeking requires server and file support. Intro and credits actions depend on supplied markers. No guessed cuts. Movie progression still requires known collection order.
+
 ### Review checkpoint
 
 Verified all 109 paths including binary fixtures and their modes against the 0.3.7 public tree `0aff8f50745be7be211561f12251120fc8c049e5`. Keep the iOS 17 deployment floor, bundle and Keychain identifiers, existing JSON stores, cloud selections, watch contexts and preference keys. Keep the pinned VLCKit binary and notices for reproducibility. No new external runtime or signing service.

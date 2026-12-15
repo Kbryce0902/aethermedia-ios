@@ -8,4 +8,4 @@ Credential review covers known token/private-key patterns, credential assignment
 
 No account credential was found in the reviewed snapshot. This is a snapshot review, not a guarantee that future edits cannot add sensitive data. Run `python3 AetherMedia/scripts/check_public_snapshot.py` before publishing updates. Ignore rules exclude credentials, build products and private live-test files. Raw private live-test logs are never uploaded.
 
-This snapshot review is separate from subsequent compile and playback results. The completed0.3.5 automated build and device IPA inspection are recorded in HANDOFF.md and AetherMedia/verification/RESULTS.json. Live-account and physical-iPhone playback remain pending.
+The 0.4.0 review retains the project-only scope. A one-time public encryption key allows delivery of an encrypted device approval card. Its private half was never committed and has been discarded. New runs require a new keypair. The account report contains stage outcomes only. See HANDOFF.md for the separate physical test checklist.
