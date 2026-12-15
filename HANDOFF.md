@@ -2,16 +2,25 @@
 
 ## 0.4.1 (build 12) · December 14, 2026
 
+### Release verification
+
+[Build 49451942178](https://github.com/Kbryce0902/aethermedia-ios/actions/runs/49451942178) succeeded at `a305141a9103bd0a1bef96b3572f2c2d0d2ec516`. Xcode 16.4, Swift 6.1.2. See [results](AetherMedia/verification/RESULTS.json) and [changelog](CHANGELOG.md).
+
+- 100 package checks, 134 portable tests passed (1 skipped), 153 hosted iOS tests passed including core (3 skipped), all 7 UI tests passed. Controlled 451/code 35 responses at addMagnet reproduced the refusal on movie and episode screens. Verified automatic explanation → Change Source → disabled blocked choice, manual explanation with another enabled row, recovery to a playable alternative in core, slow inventory preference, timeout and account limit classification. Existing UI playback tests exercised real MP4 and MKV video served over loopback.
+- Public discovery found 125 accepted results before deduplication for Big Buck Bunny. Five services returned matches. Archive metadata, Torrent Downloads RSS, Torz and Zilean redirects still failed. See the [report](AetherMedia/verification/redlight-public-source-49451942178.json).
+- Verified artifact digest and ZIP integrity, device platform arm64 iOS 17+, same bundle and VLCKit checksum, no simulator fixtures, signing profile or app signature. Unsigned IPA is 20,558,274 bytes. SHA-256 `fcd834a2f5a615d275ea2c83a69fc82f90105ad16f86488fa66f89a97392c5e0`.
+- This build did not access the owner's live account or play the reported title. A service restriction remains binding. Physical checks still pending include in-place upgrade, playback of an authorized, downloaded episode, and a comparison of automatic diagnostics with the manual failure stage if it recurs. Preserve the older device checklist below.
+
 ### Investigation checkpoint
 
-The reported manual failure is an HTTP 451 with Real-Debrid code 35 at addMagnet. Discovery already succeeded and no video URL was issued. No evidence of decoder failure or expired login in this response. The automatic catch-all discarded service refusals, and the manual picker forgot failures on refresh or re-entry. The 400 ms first-result window could also drop cloud ranking hints. Reproduce with synthetic responses, never include account data or user media in the public tree. Build and simulator tests pending.
+The reported manual failure is an HTTP 451 with Real-Debrid code 35 at addMagnet. Discovery already succeeded and no video URL was issued. No evidence of decoder failure or expired login in this response. The automatic catch-all discarded service refusals, and the manual picker forgot failures on refresh or re-entry. The 400 ms first-result window could also drop cloud ranking hints. Reproduce with synthetic responses, never include account data or user media in the public tree. Results appear above.
 
 ### Implementation checkpoint
 
 - AutomaticPlayback and ProviderManager share temporary source refusals across automatic and manual attempts within the same manager. An add refusal covers a hash, a link refusal covers the file, and cloud/account failures do not mark individual files. The four-candidate limit remains. Service codes are logged without response bodies or links.
 - StreamRanking and RealDebridClient prefer downloaded account matches and reuse a fresh, generation-checked inventory. Discovery can wait up to 1.2 s from launch for a cloud preference before closing the normal 400 ms window. Existing timeouts and exact file checks remain.
 - WatchSessionView, SourceSelectionModel and SourceSelectionSheet distinguish blocked files, mixed failures, account limits and timeouts. The picker wraps the full error, scrolls to it, labels cloud matches, and moves blocked rows to the bottom. RealDebridRequestFailure keeps numeric diagnostics.
-- Added rejection, recovery and delayed inventory cases in AutomaticPlaybackTests and two tap-through cases in PlaybackFlowTests using PlaybackFlowFixture. Updated the project generator and Xcode version. Verification pending.
+- Added rejection, recovery and delayed inventory cases in AutomaticPlaybackTests and two tap-through cases in PlaybackFlowTests using PlaybackFlowFixture. Updated the version in the generator and Xcode project.
 
 ## 0.4.0 (build 11) · December 14, 2026
 

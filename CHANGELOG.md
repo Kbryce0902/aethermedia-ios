@@ -1,3 +1,14 @@
+# AetherMedia 0.4.1 · build 12
+
+## Playback and source selection
+
+- Automatic playback now distinguishes a Real-Debrid content restriction from a timeout, an account limit and a cloud access problem. If only some attempts were blocked, the message makes that distinction. The session still tries up to four independent matches.
+- Aether remembers explicit content refusals for 15 minutes in the current provider manager. Refused additions are identified across provider and index variants by torrent hash. A file-level refusal leaves other file IDs and episodes available. A new session with a new manager or an app restart discards this temporary information.
+- Change Source moves known blocked results to the bottom, disables them, and keeps the full error and other controls scrollable. When a selection fails, the picker scrolls back to the explanation. A blocked file cannot be made playable by switching players or refreshing credentials.
+- “In Cloud” identifies downloaded account matches for returned sources. The file and link still need verification. Matches already in the cloud, confirmed ready files and direct streams take precedence over speculative additions. The normal 400 ms ranking window can extend to 1.2 seconds from search start to include cloud matches. A fresh account inventory is reused for up to ten seconds after checking the account generation.
+- Profile → Advanced → Playback Diagnostics shows the failed automatic request stage, HTTP status and Real-Debrid code when provided. Raw response bodies, magnets and credentials are excluded.
+- No changes to signing identity, watch history, preferences, Keychain schema, codecs or player engines. Service restrictions remain in force.
+
 # AetherMedia 0.4.0 · build 11
 
 ## Watching
