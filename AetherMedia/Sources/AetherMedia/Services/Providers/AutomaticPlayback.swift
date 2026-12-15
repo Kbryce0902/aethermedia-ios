@@ -2,11 +2,13 @@ import Foundation
 
 enum PlaybackProblem: LocalizedError, Sendable, Equatable {
     case unavailable, noMatch, account, busy, offline, cellular
-    case restricted, mixedRestrictions, serviceAccess, accountLimit, timedOut
+    case restricted(refused: Int, checked: Int)
+    case serviceAccess, accountLimit, timedOut
     var errorDescription: String? {
         switch self {
-        case .restricted: return "Real-Debrid blocked the files Aether checked for legal reasons. No video started."
-        case .mixedRestrictions: return "Real-Debrid blocked some files for legal reasons. The other attempts also failed."
+        case .restricted(let refused, let checked):
+            let detail = refused == checked ? "" : " Other attempts failed for different reasons."
+            return "Real-Debrid returned code 35 for \(refused) of \(checked) attempts.\(detail) Check individual sources for details."
         case .serviceAccess: return "Real-Debrid denied access to your account or cloud. Check your account and network in Profile."
         case .accountLimit: return "Real-Debrid reports a usage or download limit. Check your account before trying again."
         case .timedOut: return "The sources took too long to prepare. Check your cloud for downloads still in progress."
@@ -37,14 +39,11 @@ actor PlaybackLog {
 }
 
 struct CloudInventory: Sendable {
-    let generation: Int
     let page: RealDebridCloudPage
-    let date: Date
     var ready: Set<String> { Set(page.items.filter(\.isReadyToStream).map { $0.hash.uppercased() }) }
 }
 
 enum AutomaticLookup {
-    @TaskLocal static var inventory: CloudInventory?
     @TaskLocal static var isAutomatic = false
 }
 
@@ -64,9 +63,6 @@ actor AutomaticPlayback {
     private var inventory: CloudInventory?
     private var searches = 0
     private var attempts = 0
-    private var sawRestriction = false
-    private var otherFailure = false
-    private var timedOut = false
     private var resolving = false
     private let limit: Int
     private let timeout: Double
@@ -130,11 +126,6 @@ actor AutomaticPlayback {
                 for source in results.prefix(1500) where !tried.contains(source.attemptKey) {
                     try Task.checkCancellation()
                     if ranking.acceptable(source) {
-                        if manager.restriction(for: source) != nil {
-                            sawRestriction = true
-                            tried.insert(source.attemptKey)
-                            continue
-                        }
                         if source.directURL != nil || source.isRealDebridCached || downloaded.contains(source.attemptKey) {
                             hasPreferredMatch = true
                         }
@@ -160,14 +151,12 @@ actor AutomaticPlayback {
     }
 
     private func resolve(_ source: SourceStream) async throws -> PlayableStream {
-        let manager = manager, timeout = timeout, snapshot = inventory
+        let manager = manager, timeout = timeout
         return try await withThrowingTaskGroup(of: PlayableStream.self) { group in
             defer { group.cancelAll() }
             group.addTask {
                 try await AutomaticLookup.$isAutomatic.withValue(true) {
-                    try await AutomaticLookup.$inventory.withValue(snapshot) {
-                        try await manager.resolve(source: source)
-                    }
+                    try await manager.resolve(source: source)
                 }
             }
             group.addTask {
@@ -189,9 +178,10 @@ actor AutomaticPlayback {
         guard !resolving else { throw CancellationError() }
         resolving = true
         defer { resolving = false }
+        // A failed player or an earlier search cannot brand a later lookup.
+        var checked = 0, refused = 0, timeouts = 0
         var refresh: SourceStream?
         if let failure {
-            otherFailure = true
             failedLinks.insert(failure.streamURL)
             if let source = failure.originalSource {
                 tried.insert(source.attemptKey)
@@ -226,6 +216,7 @@ actor AutomaticPlayback {
                 attempts += 1
             }
             try Task.checkCancellation()
+            checked += 1
             await preparing()
             do {
                 let stream = try await resolve(source)
@@ -240,7 +231,7 @@ actor AutomaticPlayback {
                 try Task.checkCancellation()
                 await PlaybackLog.shared.record(failure.diagnosticDetails)
                 if failure.isContentRestriction {
-                    sawRestriction = true
+                    refused += 1
                     continue
                 }
                 if [21, 23, 36].contains(failure.code ?? -1) { throw PlaybackProblem.accountLimit }
@@ -249,22 +240,19 @@ actor AutomaticPlayback {
                     (failure.operation == .cloudLookup && [403, 451].contains(failure.statusCode)) {
                     throw PlaybackProblem.serviceAccess
                 }
-                otherFailure = true
             } catch PlaybackProblem.timedOut {
-                timedOut = true
-                otherFailure = true
+                timeouts += 1
                 await PlaybackLog.shared.record("Source preparation timed out")
             } catch {
                 try Task.checkCancellation()
-                otherFailure = true
                 let diagnostic = (error as? RealDebridError)?.diagnosticDetails
                 await PlaybackLog.shared.record(diagnostic ?? "Source preparation or file validation failed")
             }
         }
         try Task.checkCancellation()
         if accountNeeded { throw PlaybackProblem.account }
-        if sawRestriction { throw otherFailure ? PlaybackProblem.mixedRestrictions : PlaybackProblem.restricted }
-        if timedOut { throw PlaybackProblem.timedOut }
+        if refused > 0 { throw PlaybackProblem.restricted(refused: refused, checked: checked) }
+        if timeouts > 0 && timeouts == checked { throw PlaybackProblem.timedOut }
         throw tried.isEmpty ? PlaybackProblem.noMatch : PlaybackProblem.unavailable
     }
 }

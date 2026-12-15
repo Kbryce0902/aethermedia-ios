@@ -1,5 +1,17 @@
 # AetherMedia handoff
 
+## 0.4.2 (build 13) · December 15, 2026
+
+### Investigation
+
+Compared public 0.3.7 (4f886d31) and 0.4.1 (c8952591). The addMagnet payload, Red Light resolution, exact episode, file mapping, selection and link operations were unchanged. The newer client substituted a single 2,500-entry snapshot for 25 fresh pages of 100. A stale or shortened response could miss an existing entry. The 0.4.1 manager could replay a prior refusal for 15 minutes without consulting the account. That was an app decision. The earlier screenshot establishes a real code 35 on one addition. There is no evidence that every new failure has that cause.
+
+### Implementation checkpoint
+
+- Restored 0.3.7 reusableTorrent, prepareTorrent and final link conversion verbatim. Kept automatic rate-limit backoff behavior and a separate advisory first-page ranking result. Both modes query the current cloud on resolution. ProviderManager no longer stores refusals and again distinguishes provider-specific picker routes.
+- AutomaticPlayback counts only fresh code 35 responses at source operations for the current lookup. RealDebridRequestFailure keeps the raw stage and codes. SourceSelectionModel, SourceSelectionSheet and WatchSessionView allow a manual check after automatic failure. Automatic attempts still deduplicate.
+- PlaybackFlowFixture, PlaybackFlowTests, AutomaticPlaybackTests and SourceResolutionRegressionTests cover second-page reuse, changes in cloud state after a refusal, unrelated errors, manual retry and session boundaries. Version set in project generator and project. 100 offline checks and credential scan passed. Hosted tests pending.
+
 ## 0.4.1 (build 12) · December 14, 2026
 
 ### Release verification

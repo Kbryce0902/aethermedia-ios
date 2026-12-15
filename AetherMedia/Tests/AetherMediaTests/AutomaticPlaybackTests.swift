@@ -333,26 +333,38 @@ final class AutomaticPlaybackTests: XCTestCase {
         XCTAssertEqual(counts.get("attempts"), 2)
     }
 
-    func testBlockedAddsAreExplainedAndSharedAcrossPickersAndAttempts() async throws {
+    func testRefusalDoesNotOutliveTheCurrentAttemptOrPoisonManualSelection() async throws {
         let counts = RequestCounts()
         let service = PlaybackServiceFixture(discover: { [movieSource("a"), movieSource("a-copy", index: 3)] },
-            prepare: { _ in
-                counts.increment("add")
-                throw RealDebridError.requestFailed(.init(operation: .addSource, statusCode: 451, code: 35))
+            prepare: { source in
+                if counts.increment("resolve") == 1 {
+                    throw RealDebridError.requestFailed(.init(operation: .addSource, statusCode: 451, code: 35))
+                }
+                return playbackURL(source.id)
             })
         let registry = manager([service])
-        await expectProblem(.restricted, from: session(registry))
-        let duplicate = movieSource("a-2", index: 2)
-        XCTAssertEqual(registry.restriction(for: duplicate)?.code, 35)
-        XCTAssertNil(registry.restriction(for: duplicate, now: Date().addingTimeInterval(901)))
-        await expectProblem(.restricted, from: session(registry))
-        do {
-            _ = try await registry.resolve(source: duplicate)
-            XCTFail("Picker should not resubmit a blocked source")
-        } catch RealDebridError.requestFailed(let error) {
-            XCTAssertEqual(error.operation, .addSource)
-        }
-        XCTAssertEqual(counts.get("add"), 1)
+        await expectProblem(.restricted(refused: 1, checked: 1), from: session(registry))
+        XCTAssertEqual(counts.get("resolve"), 1, "One attempt per hash within an automatic session")
+        let manual = try await registry.resolve(source: movieSource("a"))
+        XCTAssertEqual(manual.filename, "Big.Buck.Bunny.2008.1080p.mp4")
+        _ = try await session(registry).next()
+        XCTAssertEqual(counts.get("resolve"), 3, "New actions must check again")
+    }
+
+    func testManualPickerRetainsProviderSpecificChoicesForTheSameHash() async throws {
+        let first = PlaybackServiceFixture(id: "first", discover: { [movieSource("a", service: "first")] })
+        let second = PlaybackServiceFixture(id: "second", discover: { [movieSource("a-copy", service: "second")] })
+        let results = try await manager([first, second]).discoverSources(for: film, episode: nil)
+        XCTAssertEqual(Set(results.compactMap { $0.providerId }), ["first", "second"])
+    }
+
+    func testStatusAloneDoesNotClaimCopyright() async {
+        let failure = RealDebridRequestFailure(operation: .addSource, statusCode: 451, code: nil)
+        XCTAssertFalse(failure.isContentRestriction)
+        XCTAssertFalse(failure.localizedDescription.contains("Infringing"))
+        let service = PlaybackServiceFixture(discover: { [movieSource("a")] },
+            prepare: { _ in throw RealDebridError.requestFailed(failure) })
+        await expectProblem(.unavailable, from: session(manager([service])))
     }
 
     func testRestrictionDoesNotHideAnIndependentPlayableSource() async throws {
@@ -366,23 +378,18 @@ final class AutomaticPlaybackTests: XCTestCase {
         let registry = manager([service])
         let stream = try await session(registry).next()
         XCTAssertEqual(stream.originalSource?.id, "b")
-        XCTAssertNotNil(registry.restriction(for: movieSource("a")))
-        XCTAssertNil(registry.restriction(for: movieSource("b")))
     }
 
     func testFileRefusalIsScopedAndMixedErrorsDoNotBlameEveryFile() async {
         let service = PlaybackServiceFixture(discover: { [movieSource("a", index: 0), movieSource("b")] },
             prepare: { source in
                 if source.id == "a" {
-                    throw RealDebridError.requestFailed(.init(operation: .playbackLink, statusCode: 451, code: nil))
+                    throw RealDebridError.requestFailed(.init(operation: .playbackLink, statusCode: 451, code: 35))
                 }
                 throw URLError(.cannotConnectToHost)
             })
         let registry = manager([service])
-        await expectProblem(.mixedRestrictions, from: session(registry))
-        XCTAssertNotNil(registry.restriction(for: movieSource("a", index: 0)))
-        XCTAssertNil(registry.restriction(for: movieSource("a", index: 1)))
-        XCTAssertNil(registry.restriction(for: movieSource("b")))
+        await expectProblem(.restricted(refused: 1, checked: 2), from: session(registry))
     }
 
     func testCloudAccessOrUsageFailuresNeverBlacklistAFile() async {
@@ -396,7 +403,6 @@ final class AutomaticPlaybackTests: XCTestCase {
             let registry = manager([service])
             await expectProblem(problem, from: session(registry))
             XCTAssertEqual(counts.get("lookup"), 1)
-            XCTAssertNil(registry.restriction(for: movieSource("a")))
         }
     }
 

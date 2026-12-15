@@ -149,7 +149,21 @@ private final class PlaybackFixtureProtocol: URLProtocol, @unchecked Sendable {
                     return (451, ["error": "infringing_file", "error_code": 35])
                 }
             }
-            if path == "/rest/1.0/torrents" { return (200, Self.releases.map(\.torrent)) }
+            // A shortened first page is not proof that a matching cloud file
+            // is absent. Only a paginated lookup can play these movies/episodes.
+            if path == "/rest/1.0/torrents" {
+                let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
+                let offset = query?.first(where: { $0.name == "offset" })?.value
+                if offset == "100" { return (200, Self.releases.map(\.torrent)) }
+                let unrelated: [[String: Any]] = (0..<100).map { index in
+                    ["id": "other-\(index)", "hash": String(repeating: "0", count: 40),
+                     "status": "downloaded", "links": ["https://fixture.invalid/other"]]
+                }
+                return (200, unrelated)
+            }
+            if path == "/rest/1.0/torrents/addMagnet" {
+                return (451, ["error": "infringing_file", "error_code": 35])
+            }
             if path.hasPrefix("/rest/1.0/torrents/info/"), let release = Self.releases.first(where: { $0.key == url.lastPathComponent }) {
                 var info = release.torrent
                 info["files"] = [["id": 10, "path": "/" + release.filename, "bytes": 3_000, "selected": 1]]

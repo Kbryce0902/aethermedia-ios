@@ -160,7 +160,7 @@ struct WatchSessionView: View {
                     if [.account, .cellular, .accountLimit, .serviceAccess].contains(problem) {
                         Button("Open Profile") { profile = true }.buttonStyle(.bordered)
                     }
-                    if problem == .restricted || problem == .mixedRestrictions {
+                    if case .restricted = problem {
                         Button("Change Source") { self.problem = nil; manual = true }.buttonStyle(.borderedProminent)
                         Button("Close") { dismiss() }.buttonStyle(.bordered)
                     } else {

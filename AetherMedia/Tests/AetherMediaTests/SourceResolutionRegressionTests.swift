@@ -39,6 +39,50 @@ final class SourceResolutionRegressionTests: XCTestCase {
         return reply
     }
 
+    func testNewActionRechecksCloudAfterRejectedAddAndFindsExactFileOnPageTwo() async throws {
+        let counts = RequestCounts()
+        let production = client()
+        URLProtocolStub.configure { request in
+            let path = request.url!.path
+            if path == "/rest/1.0/torrents" {
+                let query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)!.queryItems!
+                XCTAssertEqual(query.first { $0.name == "limit" }?.value, "100")
+                if counts.get("add") == 0 { return .init([]) }
+                if query.first(where: { $0.name == "offset" })?.value == "0" {
+                    return .init((0..<100).map { self.summary(id: "OTHER\($0)", hash: String(repeating: "B", count: 40)) })
+                }
+                XCTAssertEqual(query.first { $0.name == "offset" }?.value, "100")
+                counts.increment("secondPage")
+                return .init([self.summary()])
+            }
+            if path.hasSuffix("addMagnet") {
+                counts.increment("add")
+                return .init(["error": "infringing_file", "error_code": 35], status: 451)
+            }
+            if path.hasSuffix("/info/EXISTING") { return .init(self.info()) }
+            XCTAssertTrue(path.hasSuffix("unrestrict/link"))
+            XCTAssertEqual(self.form(request)["link"], "https://real-debrid.com/d/file42")
+            return .init(self.playback)
+        }
+        let manager = ProviderManager(debridClient: production, providers: [RedLightNativeProvider()], preferences: nil)
+        let source = SourceStream(title: "Fixture", providerName: "Red Light", magnetURL: testInfoHash,
+                                  fileIndex: 1, providerId: "native.redlight")
+        do {
+            _ = try await manager.resolve(source: source)
+            XCTFail("First request should report the real refusal")
+        } catch RealDebridError.requestFailed(let failure) {
+            XCTAssertTrue(failure.isContentRestriction)
+        }
+        for auto in [true, false] {
+            let result = try await AutomaticLookup.$isAutomatic.withValue(auto) {
+                try await manager.resolve(source: source)
+            }
+            XCTAssertEqual(result.filename, "second.mkv")
+        }
+        XCTAssertEqual(counts.get("secondPage"), 2)
+        XCTAssertEqual(counts.get("add"), 1)
+    }
+
     func testNoContentCloudListIsAnEmptyPageNotADecodingFailure() async throws {
         URLProtocolStub.configure { request in
             XCTAssertEqual(request.url?.path, "/rest/1.0/torrents")

@@ -15,7 +15,7 @@ public struct SourceSelectionSheet: View {
     
     public enum SourceFilter: String, CaseIterable {
         case all = "All"
-        case cached = "In Cloud"
+        case cached = "Recent Cloud"
         case res4K = "4K UHD"
         case res1080p = "1080p"
         case redlight = "Red Light"
@@ -108,11 +108,6 @@ public struct SourceSelectionSheet: View {
                 Task { await model.discoverSources() }
             }.padding(.top, 12)
         }
-        if !model.blockedIDs.isEmpty && model.resolutionFailure == nil {
-            Text("Real-Debrid blocked some files for legal reasons. They’re marked below.")
-                .font(.footnote).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true).padding(12)
-        }
     }
 
     // MARK: - Header
@@ -173,8 +168,7 @@ public struct SourceSelectionSheet: View {
             case .redlight: return source.providerId == "native.redlight"
             }
         }
-        let sorted = filtered.prioritizingCloud(model.readyHashes)
-        return sorted.filter { !model.blockedIDs.contains($0.id) } + sorted.filter { model.blockedIDs.contains($0.id) }
+        return filtered.prioritizingCloud(model.readyHashes)
     }
 
     private func sourcesList(_ choices: [SourceStream]) -> some View {
@@ -243,8 +237,6 @@ public struct SourceSelectionSheet: View {
                 if isResolving {
                     ProgressView()
                         .scaleEffect(0.9)
-                } else if model.blockedIDs.contains(source.id) {
-                    Label("Blocked", systemImage: "nosign").font(.caption).foregroundStyle(.orange)
                 } else if model.resolutionFailure?.sourceId == source.id {
                     Label("Failed", systemImage: "exclamationmark.triangle.fill")
                         .font(.caption).foregroundStyle(.orange)
@@ -269,7 +261,7 @@ public struct SourceSelectionSheet: View {
             .liquidGlass(style: .card, cornerRadius: 14)
         }
         .buttonStyle(PlainButtonStyle())
-        .disabled(model.resolvingSourceId != nil || model.blockedIDs.contains(source.id))
+        .disabled(model.resolvingSourceId != nil)
     }
     
     // MARK: - Loading & Empty States

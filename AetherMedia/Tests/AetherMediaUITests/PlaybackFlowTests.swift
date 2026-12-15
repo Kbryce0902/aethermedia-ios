@@ -13,17 +13,17 @@ final class PlaybackFlowTests: XCTestCase {
         app.launch()
     }
 
-    func testAutomaticRefusalExplainsFailureAndDisablesSameManualChoices() {
+    func testAutomaticRefusalCountsOnlyCheckedSourcesAndLeavesManualSelectionAvailable() {
         startFresh(manual: false, restricted: true)
         openRedLight(title: "Fixture Series")
         tap(app.buttons["find-streams"])
-        let refusal = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Real-Debrid blocked")).firstMatch
+        let refusal = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Real-Debrid returned code 35")).firstMatch
         XCTAssertTrue(refusal.waitForExistence(timeout: 15))
         tap(app.buttons["Change Source"])
         let choice = source("1080p.Controls")
         XCTAssertTrue(choice.waitForExistence(timeout: 10))
-        XCTAssertFalse(choice.isEnabled)
-        XCTAssertTrue(choice.label.contains("Blocked"))
+        XCTAssertTrue(choice.isEnabled)
+        XCTAssertFalse(choice.label.contains("Blocked"))
     }
 
     func testManualAddRefusalLeavesOtherChoicesEnabled() {
@@ -31,9 +31,9 @@ final class PlaybackFlowTests: XCTestCase {
         openRedLight(title: "Fixture Film")
         tap(app.buttons["find-streams"])
         tapSource("Fixture.Film.2020.1080p")
-        let explanation = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "copyright reasons")).firstMatch
+        let explanation = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Infringing file")).firstMatch
         XCTAssertTrue(explanation.waitForExistence(timeout: 10))
-        XCTAssertFalse(source("Fixture.Film.2020.1080p").isEnabled)
+        XCTAssertTrue(source("Fixture.Film.2020.1080p").isEnabled)
         XCTAssertTrue(source("720p.Finish").isEnabled)
     }
 

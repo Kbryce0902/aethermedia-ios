@@ -425,26 +425,19 @@ public final class RealDebridClient: RealDebridClientProtocol, @unchecked Sendab
 
     func inventoryForPlayback() async throws -> CloudInventory {
         let generation = locked { authGeneration }
-        let page = try await getTorrentPage(offset: 0, limit: 2500)
+        // A recent-page hint for ranking only. Resolution always checks fresh pages.
+        let page = try await getTorrentPage(offset: 0, limit: 100)
         try requireAccount(generation)
-        return CloudInventory(generation: generation, page: page, date: Date())
+        return CloudInventory(page: page)
     }
 
     private func reusableTorrent(hash: String, fileIndex: Int?, fileName: String?, season: Int?, episode: Int?, generation: Int) async throws -> RDTorrentInfo? {
         var pending: RDTorrentInfo?
-        let snapshot = AutomaticLookup.inventory.flatMap {
-            $0.generation == generation && Date().timeIntervalSince($0.date) < 10 ? $0 : nil
-        }
-        let pageSize = AutomaticLookup.isAutomatic || snapshot != nil ? 2500 : 100
+        let pageSize = 100
         // Match by the actual v1 hash, never by movie/episode display titles.
-        for page in 0..<(2500 / pageSize) {
+        for page in 0..<25 {
             try requireAccount(generation)
-            let cloudPage: RealDebridCloudPage
-            if let snapshot, page == 0 {
-                cloudPage = snapshot.page
-            } else {
-                cloudPage = try await getTorrentPage(offset: page * pageSize, limit: pageSize)
-            }
+            let cloudPage = try await getTorrentPage(offset: page * pageSize, limit: pageSize)
             let torrents = cloudPage.items
             for torrent in torrents where SourceStream.extractHash(from: torrent.hash) == hash {
                 try requireAccount(generation)

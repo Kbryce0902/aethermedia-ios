@@ -15,37 +15,6 @@ public final class ProviderManager: @unchecked Sendable {
     private var providers: [any MediaProviderProtocol] = []
     private var disabledIds: Set<String>
     private var failures: [String: (count: Int, until: Date)] = [:]
-    // Memory only, shared by the automatic session and its manual picker.
-    // A refused add applies to the hash. A file-level refusal must not
-    // disable other episodes in a season pack or other files in a cloud folder.
-    private var restrictions: [String: (failure: RealDebridRequestFailure, until: Date)] = [:]
-
-    private func fileKey(_ source: SourceStream) -> String {
-        "\(source.identity):\(source.targetSeason ?? -1):\(source.targetEpisode ?? -1)"
-    }
-
-    func restriction(for source: SourceStream, now: Date = Date()) -> RealDebridRequestFailure? {
-        locked {
-            for key in [source.attemptKey, fileKey(source)] {
-                if let entry = restrictions[key], entry.until > now { return entry.failure }
-            }
-            return nil
-        }
-    }
-
-    private func remember(_ refusal: RealDebridRequestFailure, source: SourceStream) {
-        guard refusal.isContentRestriction, source.directURL == nil else { return }
-        let key = refusal.operation == .addSource ? source.attemptKey : fileKey(source)
-        locked {
-            let now = Date()
-            restrictions = restrictions.filter { $0.value.until > now }
-            if restrictions.count >= 512, let oldest = restrictions.min(by: { $0.value.until < $1.value.until }) {
-                restrictions.removeValue(forKey: oldest.key)
-            }
-            restrictions[key] = (refusal, now.addingTimeInterval(900))
-        }
-    }
-
     var canReadInventory: Bool { debridClient is RealDebridClient && accountConnected }
 
     func pickerInventory() async -> CloudInventory? {
@@ -205,7 +174,11 @@ public final class ProviderManager: @unchecked Sendable {
             if a.seeds != b.seeds { return (a.seeds ?? -1) > (b.seeds ?? -1) }
             if a.providerId != b.providerId { return (a.providerId ?? "") > (b.providerId ?? "") }
             return a.id < b.id
-        }.filter { seen.insert($0.identity).inserted }
+        }.filter { source in
+            // Manual choices retain distinct provider routes, including different
+            // filename hints or direct links for the same underlying file.
+            seen.insert((source.providerId ?? "") + ":" + source.identity).inserted
+        }
         if sorted.isEmpty, let warning = warnings.first, batches.allSatisfy({ $0.reports.isEmpty }) {
             throw ProviderServiceError.unavailable(warning)
         }
@@ -215,12 +188,6 @@ public final class ProviderManager: @unchecked Sendable {
         guard let provider = active(.directPlayback).first(where: { $0.id == source.providerId }) else {
             throw ProviderServiceError.unavailable("The source provider is unavailable or disabled. Find streams again.")
         }
-        if let refusal = restriction(for: source) { throw RealDebridError.requestFailed(refusal) }
-        do {
-            return try await provider.resolve(source: source, using: debridClient)
-        } catch RealDebridError.requestFailed(let failure) {
-            remember(failure, source: source)
-            throw RealDebridError.requestFailed(failure)
-        }
+        return try await provider.resolve(source: source, using: debridClient)
     }
 }
