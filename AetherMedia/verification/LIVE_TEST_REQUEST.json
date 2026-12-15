@@ -1,5 +1,5 @@
 {
-  "request_id": "2026-12-14-public-0.4.0-live",
+  "request_id": "2026-12-14-public-0.4.0-live-02",
   "version": "0.4.0 (11)",
   "purpose": "Verify opt-in iOS authentication, public-film discovery, resolution, decoded video and cleanup. Keep the approval card encrypted.",
   "approval_recipient_public_key": "-----BEGIN PUBLIC KEY-----\nMIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAxlv0T6TeP3AjXU33lP3V\nuQYlRVvf0i9e55IGJCyB3bC4lirIFCrDWckmGSVZvtO4jPfeuS8u7w9Wkzb0vlNk\nrKTBAZy3BjIgP2lc2B70tMHwIE4NNkD8fz6pduLjqgPOOaNc4JO7bv5pEdfHzpp9\n9blb+6eptRQ4L35JcyMPlt/KKZ1A1CrjRZ+ZbYmI6UAIYZ9HwpjPng9wSTDW0qJR\nN0jcPQ5GREn4E8LRjYjBRJpS89jwJg1Ia6+LH877b8x+g1FBFZW7Khwb9i87DCTZ\nhCkfQKXaV0GgigSfDvDkNc9dmmSEM/cbJjNzwGoOi/OKw1mnyZthSj+cKFkQ1R7l\nEYl/83uMX2c4wxKPnhbgoLfugVb7jyRD+Hi24fqXJogEp/bQaqv4RxNTFRe/LwcZ\ny+TO84evvGCwYXMHOgmvedeFCZzo2vD7j7MNvgUDcxUtK3kg/6lE4xpc08+3FrhZ\npemPkgLKS/oysTSxaFj2CDC3qhGCp0HKG8BPAabI74vA05JpFijY4v6chyJHPIEt\nx8rE/bKHyf0gJrFD5+FlYEPrGjPGglb1pzWCbnPXSMmTkWjrhp4h76fHys6vf4mq\npmYcDR0his/UG/sW5G/HB5KaSyAKhwoFLCKOWIkzZ+GPG61WQoMnHu1SvYFqs78o\n+OjkYSlenGK97QRLiZZHnRcCAwEAAQ==\n-----END PUBLIC KEY-----\n"
