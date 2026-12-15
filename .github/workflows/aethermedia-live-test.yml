@@ -8,7 +8,7 @@ permissions:
   contents: read
 concurrency:
   group: aethermedia-live-rd-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   live:
     if: ${{ github.repository == 'Kbryce0902/aethermedia-ios' && github.event.repository.private == false }}
