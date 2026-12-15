@@ -1,0 +1,30 @@
+# AetherMedia 0.4.0 · build 11
+
+## Watching
+
+- Play and Resume now find a compatible source automatically. The loading screen shows the selected artwork and short progress messages. The player menu includes Change Source. Profile → Advanced restores the full picker as the default.
+- The playback session retains position while changing sources. Each session tries at most four distinct automatic choices and allows one fresh link for an eligible failed choice. Identical failed links are excluded. A manual cloud folder never advances into an arbitrary neighboring file.
+- Resume uses a fresh stream and the saved episode. Finishing an episode starts a six-second countdown for the next released, unwatched episode, including across seasons. Done exits. Disable Autoplay Next Episode in Profile for manual continuation.
+- Native playback retains AVKit controls, speed, track selection, AirPlay and picture-in-picture. VideoLAN adds speed, fit/fill, preferred tracks and controls that hide during playback. Both surfaces have double-tap seeking, screen rotation lock and a way to change sources. Intro and credit actions require explicit episode timing markers.
+- A watchdog detects stalls, extended audio without video in the native player, broken links and attempts to resume beyond a replacement's length. Opening a short file no longer silently marks a longer program watched.
+
+## Discovery and selection
+
+- Red Light remains available on its own from Home and participates in automatic playback. New sources include WebTorrent's four open films and Creative Commons or public-domain movies on Internet Archive. An optional HTTPS Stremio-compatible torrent service accepts a private instance or manifest URL. Existing saved service lists are preserved. Enable new sources under Profile → Advanced → Red Light Services if you previously saved custom settings.
+- The other Red Light services are Comet, MediaFusion, Zilean, StremThru Torz, Torrentio, PirateBay via APIBay, Torrent Downloads, AnimeTosho, Nyaa and optional AIOStreams. Anime-only backends require an anime title. The public search check reports live availability separately from parser support.
+- Cinemeta supplies titles and metadata. Aether also retains the built-in Torrentio adapter, Real-Debrid Cloud and manual magnet import. No Kodi process or home computer is required.
+- Playback queries enabled providers concurrently. Red Light emits each backend independently. The automatic path avoids a duplicate default Torrentio search, gives competing results 400 ms after the first eligible match and ends discovery after eight seconds. Two failed searches temporarily cool a service. An empty result alone is healthy.
+- Reject misleading titles, conflicting years, wrong episodes, ambiguous packs, unsupported archives, samples, trailer labels, common low-quality release markers and incompatible dubs. Verify the selected filename again after resolution. Checks depend on available metadata. A mislabeled or damaged video may only be detected by the decoder.
+- Rank by known file readiness, matching downloaded account hashes, direct playback, target resolution, release quality, estimated bitrate from size and runtime, recent measured native throughput, network constraints, codec and device support, audio, language and subtitle hints, response latency and seeds. A downloaded hash is only a hint. Real-Debrid must confirm the requested file and link. Unknown cache status stays unknown.
+- Auto balances quality against recent throughput and network cost. Maximum Quality increases the weight of fidelity. 4K, Full HD and HD target 2160p, 1080p and 720p. Data Saver favors smaller files and lower bitrates. All allow fallback. Bandwidth estimates and release labels cannot guarantee playback speed, HDR or subtitles.
+- The resolver has a seven-second automatic attempt budget and stops on account or rate-limit errors. New matches can add entries to the connected account. Pending downloads stay in the cloud. Aether preserves existing selections and does not delete failed candidates.
+
+## Browsing and storage
+
+- Home, Movies, TV Shows, Search and My Library use native tabs. Home adds a rotating spotlight, horizontal shelves, My List, Continue Watching, genre rows and local recommendations. Trending interleaves popular movie and series feeds. Recently Added uses first appearance on this device. Recommendations need available genres and library history.
+- Detail pages present artwork, logos, ratings, runtime, cast, crew, synopsis, trailers and similar titles where available. Trailers open in an in-app web player. Episodes include thumbnails, progress, watched state and summaries. Missing metadata is omitted.
+- Public artwork is downsampled and cached separately from account requests. Public catalog and detail records have a bounded memory cache. Search tolerates a single unavailable catalog. Current featured details are prefetched. Standard search no longer lists private cloud files. Search those in My Library → Cloud.
+- Profile groups quality, language, appearance, cellular use, history and account access. Advanced contains service settings, ranking, file-size preferences, codec and player controls, cache clearing and in-memory diagnostics.
+- Same bundle ID, local stores, provider keys and Keychain service as 0.3.7. New persistent fields on saved items and episodes are optional. Existing data can only be retained when the installer preserves the application container and Keychain access group.
+
+See [HANDOFF.md](HANDOFF.md) for verification, known limitations and build references.

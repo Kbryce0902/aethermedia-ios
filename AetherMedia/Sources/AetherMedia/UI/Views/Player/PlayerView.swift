@@ -329,7 +329,7 @@ private struct NativeVideoPlayer: UIViewControllerRepresentable {
     }
 
     @MainActor
-    final class Coordinator: NSObject, UIGestureRecognizerDelegate, AVPlayerViewControllerDelegate {
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate, @preconcurrency AVPlayerViewControllerDelegate {
         var parent: NativeVideoPlayer
         init(_ parent: NativeVideoPlayer) { self.parent = parent }
 

@@ -1,3 +1,4 @@
+import Combine
 import Network
 import SwiftUI
 import VideoToolbox
@@ -81,42 +82,68 @@ struct WatchSessionView: View {
     @AppStorage("manualSource") private var preferManual = false
 
     var body: some View {
-        ZStack {
-            if let current {
-                PlayerView(stream: current, mediaItem: item, episode: episode, resumeSeconds: resume,
-                           persistence: persistence, onRecovery: { position, expired in
-                    resume = position > 0 ? position : resume
-                    self.current = nil
-                    resolve(after: current, expired: expired)
-                }, onChangeSource: { position in
-                    resume = position
-                    self.current = nil
-                    manual = true
-                }, onNext: nextEpisode == nil ? nil : playNext)
-                .id(current.id)
-            } else if manual {
-                SourceSelectionSheet(mediaItem: item, episode: episode, providerManager: manager) { stream in
-                    manual = false
-                    current = stream
-                }
-            } else { waiting }
-        }
-        .onAppear {
-            guard !launched else { return }
-            launched = true
-            start(request.episode, manual: request.manual || preferManual || item.type == .cloudTorrent)
-        }
-        .onDisappear { job?.cancel() }
-        .onReceive(NotificationCenter.default.publisher(for: NetworkConditions.pathChanged)) { _ in
-            if UserDefaults.standard.string(forKey: "cellular") == "wifi",
-               (try? NetworkConditions.shared.policy(runtime: runtime)) == nil {
-                job?.cancel()
-                current = nil
-                manual = false
-                problem = .cellular
+        ZStack { content }
+            .onAppear { launchSession() }
+            .onDisappear { job?.cancel() }
+            .onReceive(NotificationCenter.default.publisher(for: NetworkConditions.pathChanged)) { _ in
+                enforceNetworkPolicy()
             }
+            .sheet(isPresented: $profile) { SettingsView() }
+    }
+
+    @ViewBuilder private var content: some View {
+        if let stream = current {
+            player(for: stream).id(stream.id)
+        } else if manual {
+            SourceSelectionSheet(mediaItem: item, episode: episode, providerManager: manager,
+                                 onStreamResolved: presentStream)
+        } else {
+            waiting
         }
-        .sheet(isPresented: $profile) { SettingsView() }
+    }
+
+    private func player(for stream: PlayableStream) -> PlayerView {
+        var nextAction: (() -> Void)?
+        if nextEpisode != nil { nextAction = { self.playNext() } }
+        return PlayerView(stream: stream, mediaItem: item, episode: episode, resumeSeconds: resume,
+                          persistence: persistence, onRecovery: recover,
+                          onChangeSource: showPicker, onNext: nextAction)
+    }
+
+    private func recover(_ position: Double, _ expired: Bool) {
+        guard let stream = current else { return }
+        if position > 0 { resume = position }
+        current = nil
+        resolve(after: stream, expired: expired)
+    }
+
+    private func showPicker(_ position: Double) {
+        resume = position
+        current = nil
+        manual = true
+    }
+
+    private func presentStream(_ stream: PlayableStream) {
+        manual = false
+        current = stream
+    }
+
+    private func launchSession() {
+        guard !launched else { return }
+        launched = true
+        let showChoices = request.manual || preferManual || item.type == MediaType.cloudTorrent
+        start(request.episode, manual: showChoices)
+    }
+
+    private func enforceNetworkPolicy() {
+        guard UserDefaults.standard.string(forKey: "cellular") == "wifi" else { return }
+        do { _ = try NetworkConditions.shared.policy(runtime: runtime) }
+        catch {
+            job?.cancel()
+            current = nil
+            manual = false
+            problem = .cellular
+        }
     }
 
     private var waiting: some View {

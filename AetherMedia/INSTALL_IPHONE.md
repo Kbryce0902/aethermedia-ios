@@ -1,17 +1,12 @@
-# Install on iPhone
+# Install Aether 0.4.0 on iPhone
 
-Requires iOS 17 or later and a compiled arm64 device IPA. This repository's source files are not installable by themselves.
+The unsigned arm64 package requires iOS 17 or later. The source archive is for development.
 
-1. Open a successful **Build AetherMedia iPhone IPA** run and download **AetherMedia-iPhone**.
-2. Extract the archive and import the `.ipa` into SideStore.
-3. Sign with your own account. Use the same signing account and bundle identifier when updating an existing app, and install over it to preserve its data.
-4. Open Settings in AetherMedia and authorize Real-Debrid through its normal device-code page.
+1. Download the unsigned IPA. If downloading the GitHub Actions artifact named AetherMedia-iPhone, unzip its outer ZIP once.
+2. Import the IPA into Monolith or PersonalSigner. Keep the same signing account, bundle mapping and installation container when updating. Install over the existing copy. Deleting it first may erase history. Switching from a standalone install to a hosted container may start with separate data.
+3. Open Profile and check Real-Debrid. If necessary, connect through the device page shown in the app.
+4. Choose a title and tap Play. To change a video manually, open the player options and choose Change Source.
 
-The hosted build does not require an Apple developer subscription or a signing certificate. SideStore performs signing and determines its own account/device requirements. Compiling and signing are separate steps.
+Aether includes its own VideoLAN framework. The installer needs to preserve and sign the embedded framework. A container host must also support loading embedded frameworks. No home server is required for playback. A physical installation using these signers is a separate check from the unsigned device archive.
 
-Version0.3.5 (8) compiled and passed automated tests and device IPA inspection; real-account and physical-iPhone playback acceptance are pending. Do not label a source ZIP or simulator bundle as an iPhone IPA. App Store distribution and TestFlight are outside this build workflow.
-
-
-For0.3.6: open Home → Red Light to browse/search titles and use only its enabled sources. Open Red Light Settings to choose instances or configure your AIOStreams Search API account. The iPhone needs no PC/Kodi service for these native backends. Full Kodi Python add-on compatibility is not supplied. The0.3.6 device IPA passed its build/test/inspection checks:20201922bytes, SHA25666b1fbaf632902514adf04835e61ddec22de1bf872d0b1f46bf8970f4d92b246. Update the existing app with the same SideStore signing account/bundle to preserve app data.
-
-For 0.3.7 (build 10), use the inspected device IPA. It is 20,271,915 bytes with SHA-256 `5d1ef07f96fefe411c056e42cfcd488bd8ab99c77d0d9d42010e5a3339201970`. The same SideStore installation flow applies. Open Home → Red Light for its catalogue and source picker. Continue Watching uses the saved episode or movie and finds a fresh stream link when you resume.
+For troubleshooting, use Profile → Advanced → Playback Diagnostics. Do not post account credentials, private provider URLs or signed video links.
