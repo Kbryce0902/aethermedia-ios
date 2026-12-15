@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Opt-in live iOS integration runner. Never publish raw XCTest logs or private grants."""
 import argparse
+import base64
 import json
 import os
 from pathlib import Path
@@ -73,8 +74,8 @@ def prepare():
         payload = plistlib.load(source)
     env = {"AETHERMEDIA_UNIT_TESTING": "1", "AETHER_LIVE_RD": "1",
            "AETHER_LIVE_GRANT_PATH": str(folder / "pending-grant.json"),
-           "AETHER_LIVE_PUBLIC_CODE_PATH": str(output_dir() / "authorize.json"),
-           "AETHER_LIVE_REPORT_PATH": str(output_dir() / "report.json")}
+           "AETHER_LIVE_PUBLIC_CODE_PATH": str(folder / "card.json"),
+           "AETHER_LIVE_REPORT_PATH": str(folder / "result.json")}
     targets = 0
 
     def inject(node):
@@ -111,10 +112,22 @@ def execute(method):
     with (folder / (method + ".log")).open("w") as log:
         result = subprocess.run(command, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT)
     if method == "test00RequestAuthorization" and result.returncode == 0:
-        card = validate_code_card(json.loads((output_dir() / "authorize.json").read_text()))
-        print(json.dumps(card, sort_keys=True))
-    elif (output_dir() / "report.json").exists():
-        print((output_dir() / "report.json").read_text())
+        card = validate_code_card(json.loads((folder / "card.json").read_text()))
+        request = json.loads((ROOT / "verification/LIVE_TEST_REQUEST.json").read_text())
+        keyfile = folder / "recipient.pem"
+        keyfile.write_text(request["approval_recipient_public_key"])
+        encrypted = subprocess.check_output(["openssl", "pkeyutl", "-encrypt", "-pubin",
+                                             "-inkey", str(keyfile), "-pkeyopt", "rsa_padding_mode:oaep"],
+                                            input=json.dumps(card).encode())
+        (output_dir() / "authorize.json").write_text(json.dumps({"encrypted": base64.b64encode(encrypted).decode()}))
+        print("Encrypted device approval ready.")
+    elif (folder / "result.json").exists():
+        result_data = json.loads((folder / "result.json").read_text())
+        events = [{k: event[k] for k in ("stage", "status", "player", "time_advancing") if k in event}
+                  for event in result_data.get("events", [])]
+        public = {"status": result_data["status"], "events": events, "real_network": True}
+        (output_dir() / "report.json").write_text(json.dumps(public))
+        print(json.dumps(public))
     else:
         print(json.dumps({"status": "live_test_failed_without_report", "method": method}))
     raise SystemExit(result.returncode)

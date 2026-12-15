@@ -19,6 +19,10 @@ Verified all 109 paths including binary fixtures and their modes against the 0.3
 - Home, Search, MainTabView, ArtworkCard, CataloguePlan, StremioMetadataClient and detail screens share artwork, lazy rows and metadata. Library and Profile separate everyday controls from advanced options.
 - PlaybackEngine, ExtendedPlaybackController, PlayerView and ExtendedVideoPlayer handle automatic recovery, track selection, playback controls, rotation and next-episode handoff. Added portable and hosted tests and adapted PlaybackFlowTests. Hosted build pending.
 
+### Verification checkpoint
+
+The initial 0.4.0 run passed 100 package checks, portable tests and live public discovery. Second revision keeps a stable playback container across automatic source changes, guards manual cloud packs and tests conflicting resolved filenames. The opt-in account runner encrypts its approval card for this run, keeps raw results private and restricts playback to the known Creative Commons film. Only a public encryption key is committed. A fresh run requires a new keypair and approval.
+
 ## 0.3.7 (build 10) — verified device build
 
 

@@ -5,8 +5,8 @@ final class PlaybackFlowTests: XCTestCase {
     private let app = XCUIApplication()
     private let showCard = "continue-tt9000002_tt9000002:1:1"
 
-    private func startFresh(manual: Bool = true, light: Bool = false) {
-        app.launchArguments = ["-manualSource", manual ? "YES" : "NO", "-quality", "4K", "-appearance", light ? "light" : "dark"]
+    private func startFresh(manual: Bool = true, light: Bool = false, quality: String = "4K") {
+        app.launchArguments = ["-manualSource", manual ? "YES" : "NO", "-quality", quality, "-autoplayNext", "YES", "-appearance", light ? "light" : "dark"]
         continueAfterFailure = false
         app.launchEnvironment["AETHERMEDIA_FLOW_PROFILE"] = UUID().uuidString
         app.launch()
@@ -80,11 +80,7 @@ final class PlaybackFlowTests: XCTestCase {
     }
 
     func testAutoNextStartsTheNextSeasonWithoutAnExtraTap() {
-        startFresh(manual: false, light: true)
-        app.terminate()
-        app.launchArguments += ["-autoplayNext", "YES"]
-        app.launchArguments[3] = "HD"
-        app.launch()
+        startFresh(manual: false, light: true, quality: "HD")
         openRedLight(title: "Fixture Series")
         tap(app.buttons["find-streams"])
         XCTAssertTrue(app.buttons["play-next-episode"].waitForExistence(timeout: 25))

@@ -267,6 +267,15 @@ final class AutomaticPlaybackTests: XCTestCase {
         XCTAssertEqual(stream.originalSource?.id, "d")
     }
 
+    func testUnrelatedResolvedFileIsRejectedDespiteConvincingRelease() async throws {
+        let provider = PlaybackServiceFixture(discover: { [movieSource("a", cached: true), movieSource("b")] },
+                                              prepare: { source in
+            source.id == "a" ? playbackURL("wrong", filename: "Different.Movie.2008.mp4") : playbackURL("good")
+        })
+        let stream = try await session(manager([provider])).next()
+        XCTAssertEqual(stream.originalSource?.id, "b")
+    }
+
     func testRepeatedDiscoveryFailureCoolsOnlyThatService() async throws {
         let counts = RequestCounts()
         let broken = PlaybackServiceFixture(id: "offline", discover: {

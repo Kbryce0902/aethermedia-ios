@@ -155,6 +155,7 @@ actor AutomaticPlayback {
                 }
             }
         }
+        let cloudFile = failure?.originalSource?.cloudTorrentId != nil
         var accountNeeded = false
         while attempts < limit || refresh != nil {
             try Task.checkCancellation()
@@ -163,6 +164,8 @@ actor AutomaticPlayback {
                 source = retry
                 refresh = nil
             } else {
+                // A cloud folder may contain unrelated videos. Never guess another file.
+                if cloudFile { break }
                 if queue.isEmpty {
                     guard searches < 2, searches == 0 || !tried.isEmpty else { break }
                     try await gather()

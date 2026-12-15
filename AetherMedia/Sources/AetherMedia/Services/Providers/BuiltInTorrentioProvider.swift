@@ -45,7 +45,8 @@ public final class BuiltInTorrentioProvider: MediaProviderProtocol, Sendable {
                                 title: title, providerName: displayName, sizeBytes: stream.behaviorHints?.videoSize,
                                 isRealDebridCached: false, magnetURL: hash.map { "magnet:?xt=urn:btih:\($0)" },
                                 infoHash: hash, fileIndex: stream.fileIdx, originalFileName: stream.behaviorHints?.filename,
-                                providerId: id, directURL: direct, targetSeason: episode?.seasonNumber, targetEpisode: episode?.episodeNumber)
+                                providerId: id, directURL: direct, targetSeason: episode?.seasonNumber, targetEpisode: episode?.episodeNumber,
+                                mediaHints: stream.name)
         }
     }
     public func resolve(source: SourceStream, using debridClient: RealDebridClientProtocol) async throws -> PlayableStream {

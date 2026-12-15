@@ -81,7 +81,7 @@ struct WatchSessionView: View {
     @AppStorage("manualSource") private var preferManual = false
 
     var body: some View {
-        Group {
+        ZStack {
             if let current {
                 PlayerView(stream: current, mediaItem: item, episode: episode, resumeSeconds: resume,
                            persistence: persistence, onRecovery: { position, expired in
