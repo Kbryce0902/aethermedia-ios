@@ -332,4 +332,99 @@ final class AutomaticPlaybackTests: XCTestCase {
         await expectProblem(.unavailable, from: session(manager([failed]), limit: 2))
         XCTAssertEqual(counts.get("attempts"), 2)
     }
+
+    func testBlockedAddsAreExplainedAndSharedAcrossPickersAndAttempts() async throws {
+        let counts = RequestCounts()
+        let service = PlaybackServiceFixture(discover: { [movieSource("a"), movieSource("a-copy", index: 3)] },
+            prepare: { _ in
+                counts.increment("add")
+                throw RealDebridError.requestFailed(.init(operation: .addSource, statusCode: 451, code: 35))
+            })
+        let registry = manager([service])
+        await expectProblem(.restricted, from: session(registry))
+        let duplicate = movieSource("a-2", index: 2)
+        XCTAssertEqual(registry.restriction(for: duplicate)?.code, 35)
+        XCTAssertNil(registry.restriction(for: duplicate, now: Date().addingTimeInterval(901)))
+        await expectProblem(.restricted, from: session(registry))
+        do {
+            _ = try await registry.resolve(source: duplicate)
+            XCTFail("Picker should not resubmit a blocked source")
+        } catch RealDebridError.requestFailed(let error) {
+            XCTAssertEqual(error.operation, .addSource)
+        }
+        XCTAssertEqual(counts.get("add"), 1)
+    }
+
+    func testRestrictionDoesNotHideAnIndependentPlayableSource() async throws {
+        let service = PlaybackServiceFixture(discover: { [movieSource("a", cached: true), movieSource("b")] },
+            prepare: { source in
+                if source.id == "a" {
+                    throw RealDebridError.requestFailed(.init(operation: .addSource, statusCode: 451, code: 35))
+                }
+                return playbackURL(source.id)
+            })
+        let registry = manager([service])
+        let stream = try await session(registry).next()
+        XCTAssertEqual(stream.originalSource?.id, "b")
+        XCTAssertNotNil(registry.restriction(for: movieSource("a")))
+        XCTAssertNil(registry.restriction(for: movieSource("b")))
+    }
+
+    func testFileRefusalIsScopedAndMixedErrorsDoNotBlameEveryFile() async {
+        let service = PlaybackServiceFixture(discover: { [movieSource("a", index: 0), movieSource("b")] },
+            prepare: { source in
+                if source.id == "a" {
+                    throw RealDebridError.requestFailed(.init(operation: .playbackLink, statusCode: 451, code: nil))
+                }
+                throw URLError(.cannotConnectToHost)
+            })
+        let registry = manager([service])
+        await expectProblem(.mixedRestrictions, from: session(registry))
+        XCTAssertNotNil(registry.restriction(for: movieSource("a", index: 0)))
+        XCTAssertNil(registry.restriction(for: movieSource("a", index: 1)))
+        XCTAssertNil(registry.restriction(for: movieSource("b")))
+    }
+
+    func testCloudAccessOrUsageFailuresNeverBlacklistAFile() async {
+        for (code, problem) in [(35, PlaybackProblem.serviceAccess), (36, .accountLimit), (34, .busy)] {
+            let counts = RequestCounts()
+            let service = PlaybackServiceFixture(discover: { [movieSource("a"), movieSource("b")] },
+                prepare: { _ in
+                    counts.increment("lookup")
+                    throw RealDebridError.requestFailed(.init(operation: .cloudLookup, statusCode: 451, code: code))
+                })
+            let registry = manager([service])
+            await expectProblem(problem, from: session(registry))
+            XCTAssertEqual(counts.get("lookup"), 1)
+            XCTAssertNil(registry.restriction(for: movieSource("a")))
+        }
+    }
+
+    func testSlowerInventoryCanPromoteDownloadedMatchBeforeSpeculativeUHD() async throws {
+        let vault = KeychainService(isTesting: true)
+        vault.save(key: .rdAccessToken, value: "fixture-token")
+        let client = RealDebridClient(session: URLProtocolStub.session(), keychain: vault)
+        let ready = movieSource("b", tier: "720p")
+        URLProtocolStub.configure { request in
+            XCTAssertEqual(request.url?.path, "/rest/1.0/torrents")
+            let record: [String: Any] = ["id": "READY", "filename": ready.title, "hash": ready.attemptKey,
+                "bytes": 3000, "status": "downloaded", "links": ["https://fixture.invalid/cloud"]]
+            return .init([record], delay: 0.65)
+        }
+        let service = PlaybackServiceFixture(discover: { [movieSource("a", tier: "2160p"), ready] })
+        let registry = ProviderManager(debridClient: client, providers: [service], preferences: nil)
+        var policy = ViewingPolicy()
+        policy.quality = .maximum
+        let stream = try await session(registry, policy: policy).next()
+        XCTAssertEqual(stream.originalSource?.id, "b")
+        XCTAssertEqual(stream.originalSource?.isRealDebridCached, false)
+    }
+
+    func testTimeoutExhaustionExplainsPreparationDelay() async {
+        let service = PlaybackServiceFixture(discover: { [movieSource("a")] }, prepare: { _ in
+            try await Task.sleep(for: .seconds(5))
+            return playbackURL("a")
+        })
+        await expectProblem(.timedOut, from: session(manager([service]), limit: 1, timeout: 0.1))
+    }
 }

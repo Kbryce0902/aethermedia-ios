@@ -157,12 +157,17 @@ struct WatchSessionView: View {
                 if let problem {
                     Image(systemName: "play.slash").font(.largeTitle)
                     Text(problem.localizedDescription).font(.headline)
-                    if [.account, .cellular].contains(problem) {
+                    if [.account, .cellular, .accountLimit, .serviceAccess].contains(problem) {
                         Button("Open Profile") { profile = true }.buttonStyle(.bordered)
                     }
-                    Button("Try Again") { start(episode, manual: false) }.buttonStyle(.borderedProminent)
-                    if problem != .cellular {
-                        Button("Change Source") { self.problem = nil; manual = true }.buttonStyle(.bordered)
+                    if problem == .restricted || problem == .mixedRestrictions {
+                        Button("Change Source") { self.problem = nil; manual = true }.buttonStyle(.borderedProminent)
+                        Button("Close") { dismiss() }.buttonStyle(.bordered)
+                    } else {
+                        Button("Try Again") { start(episode, manual: false) }.buttonStyle(.borderedProminent)
+                        if problem != .cellular {
+                            Button("Change Source") { self.problem = nil; manual = true }.buttonStyle(.bordered)
+                        }
                     }
                 } else {
                     ProgressView().controlSize(.large).tint(.cyan)

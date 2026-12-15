@@ -143,6 +143,12 @@ private final class PlaybackFixtureProtocol: URLProtocol, @unchecked Sendable {
         }
         if url.host == "api.real-debrid.com",
            request.value(forHTTPHeaderField: "Authorization") == "Bearer fixture-token" {
+            if ProcessInfo.processInfo.arguments.contains("-simulateRestrictedAdds") {
+                if path == "/rest/1.0/torrents" { return (200, []) }
+                if path == "/rest/1.0/torrents/addMagnet", request.httpMethod == "POST" {
+                    return (451, ["error": "infringing_file", "error_code": 35])
+                }
+            }
             if path == "/rest/1.0/torrents" { return (200, Self.releases.map(\.torrent)) }
             if path.hasPrefix("/rest/1.0/torrents/info/"), let release = Self.releases.first(where: { $0.key == url.lastPathComponent }) {
                 var info = release.torrent

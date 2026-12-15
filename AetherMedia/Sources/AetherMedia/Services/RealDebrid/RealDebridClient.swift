@@ -432,13 +432,15 @@ public final class RealDebridClient: RealDebridClientProtocol, @unchecked Sendab
 
     private func reusableTorrent(hash: String, fileIndex: Int?, fileName: String?, season: Int?, episode: Int?, generation: Int) async throws -> RDTorrentInfo? {
         var pending: RDTorrentInfo?
-        let pageSize = AutomaticLookup.isAutomatic ? 2500 : 100
+        let snapshot = AutomaticLookup.inventory.flatMap {
+            $0.generation == generation && Date().timeIntervalSince($0.date) < 10 ? $0 : nil
+        }
+        let pageSize = AutomaticLookup.isAutomatic || snapshot != nil ? 2500 : 100
         // Match by the actual v1 hash, never by movie/episode display titles.
         for page in 0..<(2500 / pageSize) {
             try requireAccount(generation)
             let cloudPage: RealDebridCloudPage
-            if let snapshot = AutomaticLookup.inventory, snapshot.generation == generation, page == 0,
-               Date().timeIntervalSince(snapshot.date) < 10 {
+            if let snapshot, page == 0 {
                 cloudPage = snapshot.page
             } else {
                 cloudPage = try await getTorrentPage(offset: page * pageSize, limit: pageSize)

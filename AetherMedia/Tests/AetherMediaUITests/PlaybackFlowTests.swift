@@ -5,11 +5,36 @@ final class PlaybackFlowTests: XCTestCase {
     private let app = XCUIApplication()
     private let showCard = "continue-tt9000002_tt9000002:1:1"
 
-    private func startFresh(manual: Bool = true, light: Bool = false, quality: String = "4K") {
+    private func startFresh(manual: Bool = true, light: Bool = false, quality: String = "4K", restricted: Bool = false) {
         app.launchArguments = ["-manualSource", manual ? "YES" : "NO", "-quality", quality, "-autoplayNext", "YES", "-appearance", light ? "light" : "dark"]
+        if restricted { app.launchArguments.append("-simulateRestrictedAdds") }
         continueAfterFailure = false
         app.launchEnvironment["AETHERMEDIA_FLOW_PROFILE"] = UUID().uuidString
         app.launch()
+    }
+
+    func testAutomaticRefusalExplainsFailureAndDisablesSameManualChoices() {
+        startFresh(manual: false, restricted: true)
+        openRedLight(title: "Fixture Series")
+        tap(app.buttons["find-streams"])
+        let refusal = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Real-Debrid blocked")).firstMatch
+        XCTAssertTrue(refusal.waitForExistence(timeout: 15))
+        tap(app.buttons["Change Source"])
+        let choice = source("1080p.Controls")
+        XCTAssertTrue(choice.waitForExistence(timeout: 10))
+        XCTAssertFalse(choice.isEnabled)
+        XCTAssertTrue(choice.label.contains("Blocked"))
+    }
+
+    func testManualAddRefusalLeavesOtherChoicesEnabled() {
+        startFresh(restricted: true)
+        openRedLight(title: "Fixture Film")
+        tap(app.buttons["find-streams"])
+        tapSource("Fixture.Film.2020.1080p")
+        let explanation = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "copyright reasons")).firstMatch
+        XCTAssertTrue(explanation.waitForExistence(timeout: 10))
+        XCTAssertFalse(source("Fixture.Film.2020.1080p").isEnabled)
+        XCTAssertTrue(source("720p.Finish").isEnabled)
     }
 
     func testRedLightMKVFailureRecoveryControlsAndResumeAfterRelaunch() throws {

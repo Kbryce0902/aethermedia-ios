@@ -19,6 +19,25 @@ public final class SourceSelectionModel: ObservableObject {
     @Published public private(set) var resolutionFailure: SourceResolutionFailure?
     @Published public private(set) var resolvingSourceId: String?
 
+    @Published private(set) var readyHashes: Set<String> = []
+    @Published private(set) var blockedIDs: Set<String> = []
+    private var inventory: CloudInventory?
+
+    func loadInventory() async {
+        guard item.type != .cloudTorrent, let snapshot = await manager.pickerInventory(),
+              !Task.isCancelled else { return }
+        inventory = snapshot
+        readyHashes = snapshot.ready
+    }
+
+    func inCloud(_ source: SourceStream) -> Bool {
+        source.isRealDebridCached || source.infoHash.map { readyHashes.contains($0.uppercased()) } == true
+    }
+
+    private func updateRestrictions() {
+        blockedIDs = Set(sources.filter { manager.restriction(for: $0) != nil }.map(\.id))
+    }
+
     private let item: MediaItem
     private let episode: Episode?
     private let manager: ProviderManager
@@ -42,6 +61,7 @@ public final class SourceSelectionModel: ObservableObject {
             try Task.checkCancellation()
             guard generation == discoveryGeneration else { return }
             sources = discovered.sources
+            updateRestrictions()
             providerWarnings = discovered.warnings
             backendReports = discovered.reports
         } catch {
@@ -59,12 +79,15 @@ public final class SourceSelectionModel: ObservableObject {
         resolutionFailure = nil
         defer { if generation == resolutionGeneration { resolvingSourceId = nil } }
         do {
-            let playable = try await manager.resolve(source: source)
+            let playable = try await AutomaticLookup.$inventory.withValue(inventory) {
+                try await manager.resolve(source: source)
+            }
             try Task.checkCancellation()
             guard generation == resolutionGeneration else { return nil }
             return playable
         } catch {
             guard !Task.isCancelled, generation == resolutionGeneration else { return nil }
+            updateRestrictions()
             let diagnostic = (error as? RealDebridError)?.diagnosticDetails
             resolutionFailure = SourceResolutionFailure(sourceId: source.id, message: error.localizedDescription,
                                                         diagnosticDetails: diagnostic)

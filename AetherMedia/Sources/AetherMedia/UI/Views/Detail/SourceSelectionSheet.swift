@@ -15,7 +15,7 @@ public struct SourceSelectionSheet: View {
     
     public enum SourceFilter: String, CaseIterable {
         case all = "All"
-        case cached = "Cloud Ready"
+        case cached = "In Cloud"
         case res4K = "4K UHD"
         case res1080p = "1080p"
         case redlight = "Red Light"
@@ -47,46 +47,31 @@ public struct SourceSelectionSheet: View {
                 filterBar
                     .padding(.bottom, 12)
                 
-                if !model.providerWarnings.isEmpty {
-                    DisclosureGroup("Some providers could not respond") {
-                        ForEach(model.providerWarnings, id: \.self) { Text($0).font(.caption).foregroundStyle(.secondary) }
-                    }.font(.footnote).padding(.horizontal, 16).padding(.bottom, 8)
-                }
-                Divider()
-                if !model.backendReports.isEmpty {
-                    DisclosureGroup("Red Light source results") {
-                        ForEach(model.backendReports) { report in
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("\(report.name): \(report.accepted) sources from \(report.received) results")
-                                if let message = report.message { Text(message).foregroundStyle(.orange) }
-                            }.font(.caption).frame(maxWidth: .infinity, alignment: .leading)
+                ScrollViewReader { reader in
+                    ScrollView {
+                        VStack(spacing: 0) {
+                            VStack(spacing: 0) { notices }.id("source-notices")
+                            if model.isLoading && model.sources.isEmpty {
+                                loadingView
+                            } else if !model.sources.isEmpty || model.discoveryError == nil {
+                                let choices = filteredSources
+                                if choices.isEmpty {
+                                    emptySourcesView
+                                } else {
+                                    sourcesList(choices)
+                                }
+                            }
                         }
-                        NavigationLink("Red Light Settings", destination: RedLightSettingsView())
-                    }.font(.footnote).padding(.horizontal, 16).padding(.vertical, 8)
-                }
-                
-                // Sources List or Loading State
-                if let failure = model.resolutionFailure {
-                    resolutionFailureBanner(failure)
-                }
-                if let error = model.discoveryError {
-                    ErrorStateBanner(message: error) {
-                        Task { await model.discoverSources() }
-                    }.padding(.top, 12)
-                }
-                if model.isLoading && model.sources.isEmpty {
-                    loadingView
-                } else if model.sources.isEmpty && model.discoveryError != nil {
-                    Spacer()
-                } else if filteredSources.isEmpty {
-                    emptySourcesView
-                } else {
-                    sourcesList
+                    }
+                    .onChange(of: model.resolutionFailure?.sourceId) { _, id in
+                        if id != nil { reader.scrollTo("source-notices", anchor: .top) }
+                    }
                 }
             }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
             .task { await model.discoverSources() }
+            .task { await model.loadInventory() }
             .onDisappear {
                 resolutionTask?.cancel()
                 model.cancelResolution()
@@ -94,6 +79,42 @@ public struct SourceSelectionSheet: View {
         }
     }
     
+    @ViewBuilder private var notices: some View {
+
+        if !model.providerWarnings.isEmpty {
+            DisclosureGroup("Some providers could not respond") {
+                ForEach(model.providerWarnings, id: \.self) { Text($0).font(.caption).foregroundStyle(.secondary) }
+            }.font(.footnote).padding(.horizontal, 16).padding(.bottom, 8)
+        }
+        Divider()
+        if !model.backendReports.isEmpty {
+            DisclosureGroup("Red Light source results") {
+                ForEach(model.backendReports) { report in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(report.name): \(report.accepted) sources from \(report.received) results")
+                        if let message = report.message { Text(message).foregroundStyle(.orange) }
+                    }.font(.caption).frame(maxWidth: .infinity, alignment: .leading)
+                }
+                NavigationLink("Red Light Settings", destination: RedLightSettingsView())
+            }.font(.footnote).padding(.horizontal, 16).padding(.vertical, 8)
+        }
+
+        // Sources List or Loading State
+        if let failure = model.resolutionFailure {
+            resolutionFailureBanner(failure)
+        }
+        if let error = model.discoveryError {
+            ErrorStateBanner(message: error) {
+                Task { await model.discoverSources() }
+            }.padding(.top, 12)
+        }
+        if !model.blockedIDs.isEmpty && model.resolutionFailure == nil {
+            Text("Real-Debrid blocked some files for legal reasons. They’re marked below.")
+                .font(.footnote).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true).padding(12)
+        }
+    }
+
     // MARK: - Header
     
     private var sheetHeader: some View {
@@ -143,30 +164,25 @@ public struct SourceSelectionSheet: View {
     // MARK: - Filtered List
     
     private var filteredSources: [SourceStream] {
-        switch selectedFilter {
-        case .all:
-            return model.sources
-        case .cached:
-            return model.sources.filter { $0.isRealDebridCached }
-        case .res4K:
-            return model.sources.filter { $0.resolution == .res4K }
-        case .res1080p:
-            return model.sources.filter { $0.resolution == .res1080p }
-        case .redlight: return model.sources.filter { $0.providerId == "native.redlight" }
-        }
-    }
-    
-    private var sourcesList: some View {
-        ScrollView(.vertical, showsIndicators: false) {
-            LazyVStack(spacing: 10) {
-                ForEach(filteredSources) { source in
-                    sourceRow(source)
-                }
+        let filtered = model.sources.filter { source in
+            switch selectedFilter {
+            case .all: return true
+            case .cached: return model.inCloud(source)
+            case .res4K: return source.resolution == .res4K
+            case .res1080p: return source.resolution == .res1080p
+            case .redlight: return source.providerId == "native.redlight"
             }
-            .padding(16)
         }
+        let sorted = filtered.prioritizingCloud(model.readyHashes)
+        return sorted.filter { !model.blockedIDs.contains($0.id) } + sorted.filter { model.blockedIDs.contains($0.id) }
     }
-    
+
+    private func sourcesList(_ choices: [SourceStream]) -> some View {
+        LazyVStack(spacing: 10) {
+            ForEach(choices) { source in sourceRow(source) }
+        }.padding(16)
+    }
+
     // MARK: - Single Source Row
     
     private func sourceRow(_ source: SourceStream) -> some View {
@@ -227,6 +243,8 @@ public struct SourceSelectionSheet: View {
                 if isResolving {
                     ProgressView()
                         .scaleEffect(0.9)
+                } else if model.blockedIDs.contains(source.id) {
+                    Label("Blocked", systemImage: "nosign").font(.caption).foregroundStyle(.orange)
                 } else if model.resolutionFailure?.sourceId == source.id {
                     Label("Failed", systemImage: "exclamationmark.triangle.fill")
                         .font(.caption).foregroundStyle(.orange)
@@ -243,13 +261,15 @@ public struct SourceSelectionSheet: View {
                     .padding(.vertical, 4)
                     .background(Color.green.opacity(0.15))
                     .clipShape(Capsule())
+                } else if model.inCloud(source) {
+                    Label("In Cloud", systemImage: "icloud").font(.caption).foregroundStyle(.secondary)
                 }
             }
             .padding(12)
             .liquidGlass(style: .card, cornerRadius: 14)
         }
         .buttonStyle(PlainButtonStyle())
-        .disabled(model.resolvingSourceId != nil)
+        .disabled(model.resolvingSourceId != nil || model.blockedIDs.contains(source.id))
     }
     
     // MARK: - Loading & Empty States
@@ -275,7 +295,7 @@ public struct SourceSelectionSheet: View {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 40))
                 .foregroundColor(.secondary)
-            Text("No streams found")
+            Text(selectedFilter == .cached ? "No matching cloud files" : "No streams found")
                 .font(.headline)
             Button("Refresh Sources") { Task { await model.discoverSources() } }
                 .buttonStyle(.bordered)
@@ -301,12 +321,12 @@ public struct SourceSelectionSheet: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                Text(failure.message).font(.subheadline)
+                Text(failure.message).font(.subheadline).fixedSize(horizontal: false, vertical: true).layoutPriority(1)
                 Spacer(minLength: 0)
                 Button { model.dismissResolutionFailure() } label: { Image(systemName: "xmark") }
                     .accessibilityLabel("Dismiss playback error")
             }
-            Text("Other sources remain available below.").font(.footnote).foregroundStyle(.secondary)
+
             if let details = failure.diagnosticDetails {
                 DisclosureGroup("Details") {
                     VStack(alignment: .leading, spacing: 8) {
@@ -321,7 +341,7 @@ public struct SourceSelectionSheet: View {
                let hash = SourceStream.extractHash(from: source.infoHash) {
                 DisclosureGroup("Source identity") {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Compare this hash with the source Kodi plays to check the same release.")
+                        Text("This identifier can help diagnose duplicate results.")
                             .font(.caption).foregroundStyle(.secondary)
                         Text(hash).font(.caption.monospaced()).textSelection(.enabled)
                         Button("Copy torrent hash") { UIPasteboard.general.string = hash }

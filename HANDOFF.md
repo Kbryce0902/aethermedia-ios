@@ -1,5 +1,18 @@
 # AetherMedia handoff
 
+## 0.4.1 (build 12) · December 14, 2026
+
+### Investigation checkpoint
+
+The reported manual failure is an HTTP 451 with Real-Debrid code 35 at addMagnet. Discovery already succeeded and no video URL was issued. No evidence of decoder failure or expired login in this response. The automatic catch-all discarded service refusals, and the manual picker forgot failures on refresh or re-entry. The 400 ms first-result window could also drop cloud ranking hints. Reproduce with synthetic responses, never include account data or user media in the public tree. Build and simulator tests pending.
+
+### Implementation checkpoint
+
+- AutomaticPlayback and ProviderManager share temporary source refusals across automatic and manual attempts within the same manager. An add refusal covers a hash, a link refusal covers the file, and cloud/account failures do not mark individual files. The four-candidate limit remains. Service codes are logged without response bodies or links.
+- StreamRanking and RealDebridClient prefer downloaded account matches and reuse a fresh, generation-checked inventory. Discovery can wait up to 1.2 s from launch for a cloud preference before closing the normal 400 ms window. Existing timeouts and exact file checks remain.
+- WatchSessionView, SourceSelectionModel and SourceSelectionSheet distinguish blocked files, mixed failures, account limits and timeouts. The picker wraps the full error, scrolls to it, labels cloud matches, and moves blocked rows to the bottom. RealDebridRequestFailure keeps numeric diagnostics.
+- Added rejection, recovery and delayed inventory cases in AutomaticPlaybackTests and two tap-through cases in PlaybackFlowTests using PlaybackFlowFixture. Updated the project generator and Xcode version. Verification pending.
+
 ## 0.4.0 (build 11) · December 14, 2026
 
 ### Release verification

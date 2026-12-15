@@ -183,3 +183,18 @@ struct StreamRanking: Sendable {
         return unique.values.sorted { $0.score == $1.score ? $0.stream.id < $1.stream.id : $0.score > $1.score }.map(\.stream)
     }
 }
+
+extension Array where Element == SourceStream {
+    /// Stable partition. Keep ranking within each group. Never mark an
+    /// uninspected episode in a downloaded pack as a verified ready file.
+    func prioritizingCloud(_ ready: Set<String>) -> [SourceStream] {
+        var preferred: [SourceStream] = [], others: [SourceStream] = []
+        for source in self {
+            if source.isRealDebridCached || source.directURL != nil ||
+                source.infoHash.map({ ready.contains($0.uppercased()) }) == true {
+                preferred.append(source)
+            } else { others.append(source) }
+        }
+        return preferred + others
+    }
+}

@@ -35,8 +35,23 @@ public struct RealDebridRequestFailure: LocalizedError, Sendable, Equatable {
         self.code = code
     }
 
+    /// Only a refusal of the requested content can disable a candidate. An
+    /// account or inventory error is never evidence about an individual file.
+    var isContentRestriction: Bool {
+        switch operation {
+        case .addSource, .torrentInfo, .selectFile, .playbackLink:
+            return code == 35 || (statusCode == 451 && code == nil)
+        default: return false
+        }
+    }
+
     public var errorDescription: String? {
         let step = operation.rawValue.lowercased()
+        if isContentRestriction {
+            return code == 35
+                ? "Real-Debrid blocked this file for copyright reasons (code 35, “Infringing file”)."
+                : "Real-Debrid blocked this file for legal reasons (HTTP 451)."
+        }
         if code == 35 {
             return "Real-Debrid refused this source while \(step). It reported ‘Infringing file’ (code 35)."
         }
