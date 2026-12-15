@@ -1,3 +1,13 @@
+# AetherMedia 0.4.2 · build 13
+
+## Cloud playback compatibility
+
+- Restored the 0.3.7 resolver. Each selection checks the current account in pages of 100, up to 2,500 entries. Existing exact selections take precedence over adding a new entry. A first-page preview helps order results but cannot decide that a file is missing. Large accounts may take longer to check.
+- Removed the 15-minute refusal cache. Change Source and a new Play action check the current service response. Manual selection preserves separate provider routes, as in 0.3.7. Automatic mode still avoids duplicate attempts within a single playback session.
+- Automatic playback counts source-specific code 35 responses for this lookup only. A bare HTTP 451, an account lookup error and a timeout are distinct. Manual failures now record sanitized service details in Profile → Advanced → Playback Diagnostics.
+- Kept the 0.4 interface, automatic ranking, refusal and rate-limit handling, watch history, bookmarks, account Keychain and both playback engines. A genuine service refusal ends that file attempt.
+- Added regression coverage for changes in cloud state between attempts and for a second-page file missed by a single truncated response. Simulator playback fixtures require page two for both MP4 and MKV.
+
 # AetherMedia 0.4.1 · build 12
 
 ## Playback and source selection

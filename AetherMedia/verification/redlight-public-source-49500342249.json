@@ -1,0 +1,76 @@
+{
+  "acceptedSources" : 126,
+  "accountUsed" : false,
+  "fixture" : "Blender Big Buck Bunny (2008), Creative Commons",
+  "realNetwork" : true,
+  "reports" : [
+    {
+      "accepted" : 1,
+      "id" : "archive",
+      "name" : "Internet Archive",
+      "received" : 1,
+      "status" : "responded"
+    },
+    {
+      "accepted" : 83,
+      "id" : "comet",
+      "name" : "Comet",
+      "received" : 96,
+      "status" : "responded"
+    },
+    {
+      "accepted" : 20,
+      "id" : "mediafusion",
+      "name" : "MediaFusion",
+      "received" : 25,
+      "status" : "responded"
+    },
+    {
+      "accepted" : 4,
+      "id" : "piratebay",
+      "name" : "PirateBay \/ APIBay",
+      "received" : 7,
+      "status" : "responded"
+    },
+    {
+      "accepted" : 0,
+      "id" : "torrentdownloads",
+      "message" : "The index did not return a valid RSS feed.",
+      "name" : "Torrent Downloads",
+      "received" : 0,
+      "status" : "failed"
+    },
+    {
+      "accepted" : 17,
+      "id" : "torrentio",
+      "name" : "Torrentio",
+      "received" : 23,
+      "status" : "responded"
+    },
+    {
+      "accepted" : 0,
+      "id" : "torz",
+      "message" : "HTTP 301. Check the instance URL and service settings.",
+      "name" : "StremThru Torz",
+      "received" : 0,
+      "status" : "failed"
+    },
+    {
+      "accepted" : 1,
+      "id" : "webtorrent",
+      "name" : "WebTorrent · Open Movies",
+      "received" : 1,
+      "status" : "responded"
+    },
+    {
+      "accepted" : 0,
+      "id" : "zilean",
+      "message" : "HTTP 301. Check the instance URL and service settings.",
+      "name" : "Zilean",
+      "received" : 0,
+      "status" : "failed"
+    }
+  ],
+  "scope" : "Public source discovery only; no account resolution or player test.",
+  "simulatedResponses" : false
+}

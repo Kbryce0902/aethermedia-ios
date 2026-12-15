@@ -10,7 +10,19 @@ Compared public 0.3.7 (4f886d31) and 0.4.1 (c8952591). The addMagnet payload, Re
 
 - Restored 0.3.7 reusableTorrent, prepareTorrent and final link conversion verbatim. Kept automatic rate-limit backoff behavior and a separate advisory first-page ranking result. Both modes query the current cloud on resolution. ProviderManager no longer stores refusals and again distinguishes provider-specific picker routes.
 - AutomaticPlayback counts only fresh code 35 responses at source operations for the current lookup. RealDebridRequestFailure keeps the raw stage and codes. SourceSelectionModel, SourceSelectionSheet and WatchSessionView allow a manual check after automatic failure. Automatic attempts still deduplicate.
-- PlaybackFlowFixture, PlaybackFlowTests, AutomaticPlaybackTests and SourceResolutionRegressionTests cover second-page reuse, changes in cloud state after a refusal, unrelated errors, manual retry and session boundaries. Version set in project generator and project. 100 offline checks and credential scan passed. Hosted tests pending.
+- PlaybackFlowFixture, PlaybackFlowTests, AutomaticPlaybackTests and SourceResolutionRegressionTests cover second-page reuse, changes in cloud state after a refusal, unrelated errors, manual retry and session boundaries. Version set in project generator and project. 100 offline checks and credential scan passed. Hosted results follow.
+
+### Build verification
+
+[Run 49500342249](https://github.com/Kbryce0902/aethermedia-ios/actions/runs/49500342249) passed at `d9e81ad4b331a3e0d2d81d5c5c62f01cae20df98`. The original macOS 15 job timed out in the queue. Both workflows now use the standard public macOS 26 runner. Xcode 26.6 and Swift 6.3.3. Preserve protective live-test concurrency so new requests do not interrupt account cleanup.
+
+- 137 core tests passed (1 skipped), 156 hosted iOS tests passed including core (3 skipped), 7 UI tests passed. New refusal and second-page cases passed. API fixtures and real loopback video exercised both players. Red Light live public discovery accepted 126 results across six services before deduplication. Torrent Downloads, Torz and Zilean did not return usable results.
+- Verified unsigned arm64 device build, embedded VLCKit, CRC, bundle identity, no simulator fixtures or provisioning profile. 20,566,749 bytes. SHA-256 `3552bc40e10853995ea1f01cdb2c96475af2dd340e9eb2e95edf6a3cf6bda32a`.
+- Physical device checks still pending. Update in place and compare playback of the same authorized file on the same account. Check Profile → Advanced → Playback Diagnostics for fresh responses and compare the operation and service code. A genuine refusal can still occur. No personal title was tested.
+
+### Live verification
+
+[Live check 49500511469, attempt 2](https://github.com/Kbryce0902/aethermedia-ios/actions/runs/49500511469/attempts/2) passed. The first device-code request failed before authorization. On a fresh runner the owner approved a short-lived code. Verified profile, one cloud page, public film discovery, temporary addition, file details, preparation, unrestriction, AVPlayer video with advancing time and pause. Confirmed removal of the test entry and revocation of the test token. The app sources match the device build. The staged live check used Big Buck Bunny only. It did not reproduce a personal source refusal or exercise a second live account page. Page-two playback, stale refusals and the full automatic interface were tested against controlled responses. See [sanitized result](AetherMedia/verification/live-real-debrid-49500511469.json).
 
 ## 0.4.1 (build 12) · December 14, 2026
 

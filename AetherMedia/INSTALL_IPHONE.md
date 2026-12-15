@@ -1,4 +1,4 @@
-# Install Aether 0.4.1 on iPhone
+# Install Aether 0.4.2 on iPhone
 
 The unsigned arm64 package requires iOS 17 or later. The source archive is for development.
 
@@ -13,6 +13,8 @@ For troubleshooting, use Profile → Advanced → Playback Diagnostics. Do not p
 
 
 ## When a video fails to start
+
+In 0.4.2 the Recent Cloud filter shows matches from the first 100 account entries and explicitly ready sources. Leave All selected to include older sources. The app checks up to 25 pages for an exact match when resolving a selection. You can use Change Source to make a fresh manual selection after automatic playback stops.
 
 An HTTP 451 with Real-Debrid code 35 at “Adding the source” means Real-Debrid refused that file before issuing a playback URL. Signing in again or changing video engines cannot change that decision. Use an authorized copy or a licensed viewing service. A list of search results alone does not establish that any are playable.
 

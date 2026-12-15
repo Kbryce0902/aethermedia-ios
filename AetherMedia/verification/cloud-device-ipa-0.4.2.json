@@ -1,0 +1,22 @@
+{
+  "version": "0.4.2",
+  "bundle_version": "13",
+  "bundle_identifier": "com.kellen.aethermedia",
+  "size_bytes": 20566749,
+  "sha256": "3552bc40e10853995ea1f01cdb2c96475af2dd340e9eb2e95edf6a3cf6bda32a",
+  "cpu": "arm64",
+  "mach_o_platform": "iOS device",
+  "minimum_ios": "17.0",
+  "archive_crc": "passed",
+  "device_binary_validation": "passed",
+  "vlckit_framework_embedded": true,
+  "vlckit_device_arm64": true,
+  "vlckit_sha256": "456334664f2ed1964d563747d2c868169c2a6bf4fbb2e28ed1dfaba2e8bb34e9",
+  "third_party_notices_bundled": true,
+  "has_code_signature_load_command": false,
+  "has_embedded_profile": false,
+  "signing_status": "Unsigned. Requires a compatible iOS signer.",
+  "source_commit": "d9e81ad4b331a3e0d2d81d5c5c62f01cae20df98",
+  "github_run": "https://github.com/Kbryce0902/aethermedia-ios/actions/runs/49500342249",
+  "physical_device_playback": "Pending physical installation and playback."
+}

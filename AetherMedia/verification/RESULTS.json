@@ -1,18 +1,18 @@
 {
-  "version": "0.4.1",
-  "build": "12",
-  "source_commit": "a305141a9103bd0a1bef96b3572f2c2d0d2ec516",
-  "github_run": "https://github.com/Kbryce0902/aethermedia-ios/actions/runs/49451942178",
-  "github_job": 152227296008,
-  "toolchain": "Xcode 16.4 / Swift 6.1.2",
+  "version": "0.4.2",
+  "build": "13",
+  "source_commit": "d9e81ad4b331a3e0d2d81d5c5c62f01cae20df98",
+  "github_run": "https://github.com/Kbryce0902/aethermedia-ios/actions/runs/49500342249",
+  "github_job": 152388907111,
+  "toolchain": "Xcode 26.6 / Swift 6.3.3",
   "offline_packaging_checks": 100,
   "core": {
-    "passed": 134,
+    "passed": 137,
     "skipped_opt_in": 1,
     "failures": 0
   },
   "hosted_ios": {
-    "passed": 153,
+    "passed": 156,
     "skipped_opt_in": 3,
     "failures": 0
   },
@@ -27,17 +27,18 @@
       "Light theme automatic movie launch without picker",
       "MP4 completion removes movie from Continue Watching across process restart",
       "Blocked UHD MKV recovery, pause, skip both directions, scrub, terminate and resume",
-      "Automatic add refusal (HTTP 451, code 35) shown and blocked choices disabled after Change Source",
-      "Manual add refusal displays copyright explanation while preserving an independent enabled row"
+      "Automatic refusals counted and Change Source enabled for a new lookup",
+      "Manual refusal leaves original and alternate choices enabled",
+      "Successful playback requires page two of the account in the simulator fixtures"
     ]
   },
-  "public_discovery": "redlight-public-source-49451942178.json",
+  "public_discovery": "redlight-public-source-49500342249.json",
   "device_package": {
-    "version": "0.4.1",
-    "bundle_version": "12",
+    "version": "0.4.2",
+    "bundle_version": "13",
     "bundle_identifier": "com.kellen.aethermedia",
-    "size_bytes": 20558274,
-    "sha256": "fcd834a2f5a615d275ea2c83a69fc82f90105ad16f86488fa66f89a97392c5e0",
+    "size_bytes": 20566749,
+    "sha256": "3552bc40e10853995ea1f01cdb2c96475af2dd340e9eb2e95edf6a3cf6bda32a",
     "cpu": "arm64",
     "mach_o_platform": "iOS device",
     "minimum_ios": "17.0",
@@ -50,8 +51,8 @@
     "has_code_signature_load_command": false,
     "has_embedded_profile": false,
     "signing_status": "Unsigned. Requires a compatible iOS signer.",
-    "source_commit": "a305141a9103bd0a1bef96b3572f2c2d0d2ec516",
-    "github_run": "https://github.com/Kbryce0902/aethermedia-ios/actions/runs/49451942178",
+    "source_commit": "d9e81ad4b331a3e0d2d81d5c5c62f01cae20df98",
+    "github_run": "https://github.com/Kbryce0902/aethermedia-ios/actions/runs/49500342249",
     "physical_device_playback": "Pending physical installation and playback."
   },
   "not_verified": [
@@ -60,8 +61,11 @@
     "AV1, HDR and Dolby Vision by device and source",
     "Real cellular or weak network performance and 3–5 s startup target",
     "Live Real-Debrid MKV and automatic switching of real remote links",
-    "This release did not use a live account or play the reported title. The refusal response was reproduced with controlled fixtures."
+    "Playback of the reported title. A source refusal was reproduced with controlled fixtures."
   ],
   "previous_version_account_check": "live-real-debrid-49444128102.json",
-  "previous_version_account_commit": "f6d5a52e5be014d92f42cb0887e256f0f844b71b"
+  "previous_version_account_commit": "f6d5a52e5be014d92f42cb0887e256f0f844b71b",
+  "account_test": "live-real-debrid-49500511469.json",
+  "account_commit": "02b2e3804bde0c31edacb32969e7674e6e20707e",
+  "account_test_scope": "Live staged public film test on simulator, fresh authorization, temporary entry and token cleaned up. Automatic and manual selection verified with controlled API responses."
 }

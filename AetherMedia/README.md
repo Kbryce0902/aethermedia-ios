@@ -1,6 +1,6 @@
 # AetherMedia
 
-Native SwiftUI app for iOS 17+, bundle `com.kellen.aethermedia`, version 0.4.1 (12).
+Native SwiftUI app for iOS 17+, bundle `com.kellen.aethermedia`, version 0.4.2 (13).
 
 ## Build and install
 
