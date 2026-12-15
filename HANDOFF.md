@@ -4,6 +4,14 @@
 
 The owner confirmed playback on 0.4.3. Keep its resolver, provider routing, manual picker and players. Rank the existing results for Play and Resume. Prefer already downloaded hashes and compatible HD MP4 files. Preserve the original source objects and retain manual selection as an override. Test automatic selection, failure recovery, exact episodes and relaunch before shipping. Base commit d4837f5afe64fc3970d358d591b6b6b13e56fc57.
 
+### Build and behavior
+
+[Source 10d73a9](https://github.com/Kbryce0902/aethermedia-ios/commit/10d73a925c8c92da14f73f024efa093dd79ba1c5) passed in [run 49536077427](https://github.com/Kbryce0902/aethermedia-ios/actions/runs/49536077427), job 152512583308. All 96 offline checks passed. The portable suite passed 107 tests with one opt-in skip. The hosted iOS suite passed 124 tests with three opt-in skips. All four simulator UI tests passed, including automatic startup recovery, MP4 selection, manual choice and resume after app relaunch. They used real media and controlled account responses. The public discovery check returned 128 results from four services.
+
+The inspected unsigned IPA was saved. Its device arm64 executable, minimum iOS 17, unchanged bundle ID, embedded VideoLAN binary, notices and archive integrity passed verification. See [results](AetherMedia/verification/RESULTS.json). Installation and live resolution on the owner's phone remain unverified. Update over 0.4.3 with the same signing setup. Check a previously working movie and an episode using Play and Resume. Use Choose Stream to compare manual playback if needed.
+
+StreamPreference ranks original provider results, preserving their resolver and file hints. A recent ready hash is a hint only. SourceSelectionModel keeps the automatic queue across failed startups and attempts up to eight distinct sources. A manual override retains all discovered choices, including duplicate provider routes. The same resolver can leave newly added entries in the cloud. Account and rate-limit errors stop automatic attempts. A cloud folder with multiple videos requires selection. The 0.3.7 exact blob check below describes the historical rollback only.
+
 ## 0.4.3 (build 14) · December 15, 2026
 
 ### Restore the working release

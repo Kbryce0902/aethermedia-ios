@@ -4,9 +4,9 @@ A standalone iOS 17+ media app with a touch interface, Real-Debrid device author
 
 This repository contains only AetherMedia. It starts with a fresh source snapshot and does not include other projects, previous repository history, account data, or old workflow logs.
 
-**Version 0.4.3 (build 14)** uses the manual playback flow from 0.3.7 with the newer Home, Movies, TV Shows, Search and My Library tabs. Choose a title or episode, tap **Find Streams** or **Resume**, and select the file you want. The Play button on featured artwork also opens the picker. The automatic selection and four-attempt loop have been removed.
+**Version 0.4.4 (build 15)** chooses a stream when you tap Play, Resume, an episode or the featured Play button. It prefers recent downloaded matches and compatible HD MP4s. **Choose Stream** opens the 0.4.3 picker. Red Light still uses its own source list.
 
-[Playback comparison](AetherMedia/verification/rollback-0.3.7.json) · [Changelog](CHANGELOG.md) · [Test results](AetherMedia/verification/RESULTS.json)
+[Changelog](CHANGELOG.md) · [Test results](AetherMedia/verification/RESULTS.json)
 
 See [app instructions](AetherMedia/README.md), [installation](AetherMedia/INSTALL_IPHONE.md), [current handoff](HANDOFF.md), and [publication review](PUBLICATION_REVIEW.md).
 

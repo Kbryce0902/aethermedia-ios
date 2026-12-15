@@ -1,6 +1,6 @@
 # AetherMedia
 
-Native SwiftUI app for iOS 17+, bundle `com.kellen.aethermedia`, version 0.4.3 (14).
+Native SwiftUI app for iOS 17+, bundle `com.kellen.aethermedia`, version 0.4.4 (15).
 
 ## Build and install
 
@@ -21,7 +21,9 @@ The output is `build/AetherMedia-unsigned.ipa`. Local packaging checks alone do 
 
 ## Providers and playback
 
-Choose a result manually, as in 0.3.7. Home’s featured Play button leads to the picker. Detail pages offer Find Streams or Resume. Search includes matching Real-Debrid cloud files when signed in with the cloud provider enabled. Use the Cloud filter to limit results to that provider.
+Play, Resume, episode taps and the featured Play action use automatic selection. Choose Stream opens the manual picker. The app checks the first 100 cloud entries for ready hash matches when there are multiple magnet results. The normal 0.4.3 resolver still performs its own file and account checks. Among comparable results, HD MP4/M4V takes priority, then resolution, codec compatibility, release quality and seed count. Provider labels are hints. The file and player determine actual support.
+
+A playback request tries at most eight distinct candidates. Startup failure before playback can advance to the next candidate using the original episode and resume position. A later interruption offers manual recovery. Search includes matching Real-Debrid cloud files when signed in with the cloud provider enabled. Use the Cloud filter to limit results to that provider.
 
 Cinemeta supplies metadata. Torrentio-style source discovery, Red Light native source services and optional AIOStreams, existing Debrid cloud files, and manual magnets are supported. The original Kodi Python add-ons and arbitrary provider packs do not run in this app.
 

@@ -1,3 +1,10 @@
+# AetherMedia 0.4.4 · build 15
+
+- Play, Resume, featured Play and episode taps now pick a stream. Choose Stream keeps the working manual path available.
+- Prefer ready cloud matches and HD MP4/M4V. Skip known archives, previews and duplicate hashes. Consider resolution, audio, video, release quality and seed count.
+- Reuse the same 0.4.3 provider result, account resolver, file hints and playback engines. Automatically advance after a source-specific failure or failed startup, up to eight candidates. Keep the same episode and resume position. Stop on account or rate-limit errors.
+- Keep explicit file selection when a cloud folder contains multiple videos. No credential or watch-history migration.
+
 # AetherMedia 0.4.3 · build 14
 
 ## Restore the 0.3.7 playback flow

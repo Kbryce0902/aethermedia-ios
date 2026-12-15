@@ -1,40 +1,41 @@
 {
-  "version": "0.4.3",
-  "build": "14",
-  "source_commit": "ea1c1a77cbabe5b802da988fec75852b192437c5",
-  "github_run": "https://github.com/Kbryce0902/aethermedia-ios/actions/runs/49510042637",
-  "github_job": 152422139719,
+  "version": "0.4.4",
+  "build": "15",
+  "source_commit": "10d73a925c8c92da14f73f024efa093dd79ba1c5",
+  "github_run": "https://github.com/Kbryce0902/aethermedia-ios/actions/runs/49536077427",
+  "github_job": 152512583308,
   "toolchain": "Xcode 16.4 / Swift 6.1.2",
-  "offline_packaging_checks": 94,
+  "offline_packaging_checks": 96,
   "core": {
-    "passed": 103,
+    "passed": 107,
     "skipped_opt_in": 1,
     "failures": 0
   },
   "hosted_ios": {
-    "passed": 117,
+    "passed": 124,
     "skipped_opt_in": 3,
     "failures": 0
   },
   "ui_ios": {
-    "passed": 3,
+    "passed": 4,
     "failures": 0,
     "uses_fixture_metadata_and_debrid_responses": true,
     "plays_real_media_over_http": true,
     "verified": [
-      "Red Light manual stream selection, failed MKV recovery, pause, seek both ways, scrub and resume after app termination",
-      "Episode completion, relaunch and selecting the next season from Continue Watching",
-      "MP4 movie playback, completion and removal from Continue Watching after relaunch"
+      "Automatic episode playback past a failed MKV startup without tapping a source",
+      "Completion, relaunch and manual selection of the next season episode",
+      "Automatic 1080p MP4 selection over 4K MKV, completion and removal from Continue Watching",
+      "Manual Red Light selection, MKV error recovery and controls, then automatic resume after relaunch"
     ]
   },
-  "public_discovery": "redlight-public-source-49510042637.json",
+  "public_discovery": "redlight-public-source-49536077427.json",
   "public_film": "128 accepted results for Big Buck Bunny from four of seven services. Discovery only.",
   "device_package": {
-    "version": "0.4.3",
-    "bundle_version": "14",
+    "version": "0.4.4",
+    "bundle_version": "15",
     "bundle_identifier": "com.kellen.aethermedia",
-    "size_bytes": 20391916,
-    "sha256": "c70183e4faedc140093bbb2efae98c079e99ea3dbfe784505b8ae123c00a2307",
+    "size_bytes": 20416487,
+    "sha256": "b5964d33aaed3e7f7bbd8d38047262b90930b7175ad0439b10742f0ec059616f",
     "cpu": "arm64",
     "mach_o_platform": "iOS device",
     "minimum_ios": "17.0",
@@ -47,14 +48,12 @@
     "has_code_signature_load_command": false,
     "has_embedded_profile": false,
     "signing_status": "Unsigned. Requires a compatible iOS signer.",
-    "source_commit": "ea1c1a77cbabe5b802da988fec75852b192437c5",
-    "github_run": "https://github.com/Kbryce0902/aethermedia-ios/actions/runs/49510042637",
-    "physical_device_playback": "Pending physical installation and playback."
+    "artifact_id": 16878134448,
+    "artifact_zip_sha256": "952a72dc177fa9c40764ddf5c471477b9e9e2f9dcb66cc70f1be1395aa9e381c"
   },
-  "rollback": "rollback-0.3.7.json",
   "vlckit_binary_matches_037": true,
   "unverified": [
-    "Live account resolution in 0.4.3",
+    "Live account resolution in 0.4.4",
     "Original reported sources on the physical iPhone",
     "Signer update in place and existing data on device",
     "PiP, AirPlay and hardware-specific formats"
