@@ -87,6 +87,7 @@ final class PlaybackFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["play-next-episode"].waitForNonExistence(timeout: 15))
         waitForClock { $0 > 1 }
         tap(app.buttons["close-player"])
+        waitForLabel("Resume S02E01", on: app.buttons["find-streams"])
     }
 
     func testMovieStartsWithoutOpeningPicker() {

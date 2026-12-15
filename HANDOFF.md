@@ -23,6 +23,11 @@ Verified all 109 paths including binary fixtures and their modes against the 0.3
 
 The initial 0.4.0 run passed 100 package checks, portable tests and live public discovery. Second revision keeps a stable playback container across automatic source changes, guards manual cloud packs and tests conflicting resolved filenames. The opt-in account runner encrypts its approval card for this run, keeps raw results private and restricts playback to the known Creative Commons film. Only a public encryption key is committed. A fresh run requires a new keypair and approval.
 
+### Live account and simulator checkpoint
+
+- [Live account run](https://github.com/Kbryce0902/aethermedia-ios/actions/runs/49444128102) passed. Owner-approved OAuth, profile and cloud decoding, Red Light discovery and exact published film hash matching, add/inspect/select, link resolution, advancing AVPlayer video output and pause all passed. The isolated test removed its own new torrent and revoked only its own access token. No unrelated cloud content was played. The encrypted approval key has been retired. See `AetherMedia/verification/live-real-debrid-49444128102.json`. This staged test used real requests and a fixed public hash to constrain account writes. Automatic retries use fixtures.
+- [Simulator run](https://github.com/Kbryce0902/aethermedia-ios/actions/runs/49443800044) passed 128 active portable tests and 147 active hosted tests, including the real media decoders. Four of five UI tests passed. Video showed S01E01 finishing, the countdown and S02E01 starting, but the accessibility tree showed that the completion panel overwrote its child button identifier. Moved the identifier to the status label in PlayerView and added an exact Resume S02E01 assertion in PlaybackFlowTests. Full retest pending.
+
 ## 0.3.7 (build 10) — verified device build
 
 

@@ -1,0 +1,60 @@
+{
+    "status": "passed",
+    "events": [
+        {
+            "stage": "authorization",
+            "status": "waiting_for_device_approval"
+        },
+        {
+            "stage": "authorization",
+            "status": "passed"
+        },
+        {
+            "stage": "account_profile",
+            "status": "passed"
+        },
+        {
+            "stage": "cloud_page",
+            "status": "passed"
+        },
+        {
+            "stage": "public_discovery",
+            "status": "passed"
+        },
+        {
+            "stage": "public_add_magnet",
+            "status": "passed"
+        },
+        {
+            "stage": "public_first_detail",
+            "status": "passed"
+        },
+        {
+            "stage": "public_torrent_preparation",
+            "status": "passed"
+        },
+        {
+            "stage": "public_unrestrict",
+            "status": "passed"
+        },
+        {
+            "stage": "public_video_output",
+            "status": "passed",
+            "player": "AVPlayer",
+            "time_advancing": true
+        },
+        {
+            "stage": "public_video_pause",
+            "status": "passed"
+        },
+        {
+            "stage": "remove_test_torrent_only",
+            "status": "passed"
+        },
+        {
+            "stage": "disable_test_access_token",
+            "status": "passed"
+        }
+    ],
+    "real_network": true
+}

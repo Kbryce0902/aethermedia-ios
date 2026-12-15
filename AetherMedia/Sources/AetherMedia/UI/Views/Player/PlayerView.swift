@@ -145,7 +145,7 @@ public struct PlayerView: View {
                 let canChange = onChooseAnotherSource != nil || onChangeSource != nil
                 VStack(spacing: 16) {
                     Image(systemName: "exclamationmark.triangle").font(.largeTitle).accessibilityHidden(true)
-                    Text(message).multilineTextAlignment(.center)
+                    Text(message).multilineTextAlignment(.center).accessibilityIdentifier("playback-failure")
                     Button(canChange ? "Choose Another Source" : "Close Player") {
                         close(canChange ? .change : .dismiss)
                     }
@@ -154,11 +154,11 @@ public struct PlayerView: View {
                 .padding(32)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color.black.opacity(0.9).ignoresSafeArea())
-                .accessibilityIdentifier("playback-failure")
             }
         case .completed:
             VStack(spacing: 16) {
                 Label("Watched", systemImage: "checkmark.circle").font(.headline)
+                    .accessibilityIdentifier("playback-completed")
                 if onNext != nil {
                     Button("Play Next Episode") { close(.next) }
                         .buttonStyle(.borderedProminent)
@@ -169,7 +169,6 @@ public struct PlayerView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.black.opacity(0.9).ignoresSafeArea())
-            .accessibilityIdentifier("playback-completed")
             .task(id: scenePhase) {
                 guard scenePhase == .active, autoplayNext, onNext != nil else { return }
                 while countdown > 0 {
