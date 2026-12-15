@@ -4,9 +4,9 @@ import UIKit
 @testable import AetherMedia
 
 final class SourceSelectionTests: XCTestCase {
-    @MainActor private func model(provider: SelectionFixtureProvider = SelectionFixtureProvider()) -> SourceSelectionModel {
+    @MainActor private func model(provider: SelectionFixtureProvider = SelectionFixtureProvider(), automatic: Bool = false) -> SourceSelectionModel {
         let manager = ProviderManager(debridClient: MockRealDebridClient(), providers: [provider], preferences: nil)
-        return SourceSelectionModel(item: MediaItem(id: "tt1234567", title: "Fixture"), episode: nil, manager: manager)
+        return SourceSelectionModel(item: MediaItem(id: "tt1234567", title: "Fixture"), episode: nil, manager: manager, automatic: automatic)
     }
 
 
@@ -23,6 +23,47 @@ final class SourceSelectionTests: XCTestCase {
     @MainActor func testErrorBannerExpandsForAccessibilityText() {
         let message = "Real-Debrid returned an unexpected data format while checking the existing cloud. Response field: $[42].hash."
         XCTAssertGreaterThan(bannerHeight(message, category: .accessibilityExtraExtraExtraLarge), bannerHeight(message))
+    }
+
+    @MainActor func testAutomaticUsesNextOriginalSourceAndKeepsList() async {
+        let provider = SelectionFixtureProvider()
+        let model = model(provider: provider, automatic: true)
+        await model.discoverSources()
+        let result = await model.playBest()
+        XCTAssertEqual(result?.filename, "good.mp4")
+        XCTAssertEqual(provider.counts.get("resolve"), 2)
+        XCTAssertEqual(model.sources.count, 2)
+        XCTAssertNil(model.resolutionFailure)
+        XCTAssertFalse(model.hasAlternative)
+    }
+
+    @MainActor func testAutomaticStopsOnAccountRateLimit() async {
+        let provider = SelectionFixtureProvider(rateLimited: true)
+        let model = model(provider: provider, automatic: true)
+        await model.discoverSources()
+        let result = await model.playBest()
+        XCTAssertNil(result)
+        XCTAssertFalse(model.automatic)
+        XCTAssertEqual(provider.counts.get("resolve"), 1)
+        XCTAssertNotNil(model.resolutionFailure)
+    }
+
+    @MainActor func testSwitchToManualCancelsAutomaticSequence() async throws {
+        let provider = SelectionFixtureProvider(slow: true)
+        let model = model(provider: provider, automatic: true)
+        await model.discoverSources()
+        let task = Task { await model.playBest() }
+        for _ in 0..<500 {
+            if provider.counts.get("resolve") > 0 { break }
+            try await Task.sleep(nanoseconds: 2_000_000)
+        }
+        model.showPicker()
+        task.cancel()
+        let result = await task.value
+        XCTAssertNil(result)
+        XCTAssertEqual(provider.counts.get("resolve"), 1)
+        XCTAssertNil(model.resolvingSourceId)
+        XCTAssertFalse(model.automatic)
     }
 
     @MainActor func testRejectedSourceKeepsAlternativesAndClearsBusyState() async throws {
@@ -89,6 +130,7 @@ private struct SelectionFixtureProvider: MediaProviderProtocol {
     let supportedTypes: [MediaType] = [.movie]
     var failRefresh = false
     var slow = false
+    var rateLimited = false
     let counts = RequestCounts()
     func fetchCatalog(category: CatalogCategory) async throws -> [MediaItem] { [] }
     func search(query: String) async throws -> [MediaItem] { [] }
@@ -99,6 +141,7 @@ private struct SelectionFixtureProvider: MediaProviderProtocol {
     }
     func resolve(source: SourceStream, using debridClient: RealDebridClientProtocol) async throws -> PlayableStream {
         counts.increment("resolve")
+        if rateLimited { throw RealDebridError.rateLimited(retryAfter: 30) }
         if slow { try await Task.sleep(nanoseconds: 1_000_000_000) }
         if source.id == "failed" {
             throw RealDebridError.requestFailed(RealDebridRequestFailure(operation: .playbackLink, statusCode: 451, code: 35))

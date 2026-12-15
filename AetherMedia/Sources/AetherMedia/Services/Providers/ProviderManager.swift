@@ -129,6 +129,13 @@ public final class ProviderManager: @unchecked Sendable {
         }
         return SourceDiscoveryResult(sources: sorted, warnings: warnings, reports: batches.flatMap(\.reports))
     }
+    // A downloaded hash is only an ordering hint. The resolver still verifies the exact file.
+    func recentReadyHashes() async throws -> Set<String> {
+        guard debridClient.isAuthenticated else { return [] }
+        let torrents = try await debridClient.getTorrents(offset: 0, limit: 100)
+        return Set(torrents.filter(\.isReadyToStream).compactMap { SourceStream.extractHash(from: $0.hash) })
+    }
+
     public func resolve(source: SourceStream) async throws -> PlayableStream {
         guard let provider = active(.directPlayback).first(where: { $0.id == source.providerId }) else {
             throw ProviderServiceError.unavailable("The source provider is unavailable or disabled. Find streams again.")

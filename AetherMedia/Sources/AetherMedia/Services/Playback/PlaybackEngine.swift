@@ -38,6 +38,7 @@ public final class PlaybackEngine: NSObject, ObservableObject {
     private var nativeResume: Double?
     private var wantsNativePlayback = true
     private var sample: (position: Double, duration: Double)?
+    var hasPresentedMedia: Bool { sample != nil }
     private var lastPersistedPosition: Double?
     private var lastPersistedAt = Date.distantPast
     private var lastMotionAt = Date()

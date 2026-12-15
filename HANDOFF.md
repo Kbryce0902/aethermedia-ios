@@ -1,5 +1,9 @@
 # AetherMedia handoff
 
+## 0.4.4 (build 15) · December 15, 2026
+
+The owner confirmed playback on 0.4.3. Keep its resolver, provider routing, manual picker and players. Rank the existing results for Play and Resume. Prefer already downloaded hashes and compatible HD MP4 files. Preserve the original source objects and retain manual selection as an override. Test automatic selection, failure recovery, exact episodes and relaunch before shipping. Base commit d4837f5afe64fc3970d358d591b6b6b13e56fc57.
+
 ## 0.4.3 (build 14) · December 15, 2026
 
 ### Restore the working release

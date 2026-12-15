@@ -13,16 +13,18 @@ public struct PlayerView: View {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var playbackEngine: PlaybackEngine
     @State private var closing = false
-    private let onChooseAnotherSource: (() -> Void)?
+    private let retryStartup: Bool
+    private let onChooseAnotherSource: ((Bool) -> Void)?
 
     public init(stream: PlayableStream, mediaItem: MediaItem, episode: Episode? = nil,
                 resumeSeconds: Double? = nil, playbackEngine: PlaybackEngine? = nil,
                 persistence: PersistenceServiceProtocol = PersistenceService.shared,
-                onChooseAnotherSource: (() -> Void)? = nil) {
+                retryStartup: Bool = false, onChooseAnotherSource: ((Bool) -> Void)? = nil) {
         self.stream = stream
         self.mediaItem = mediaItem
         self.episode = episode
         self.resumeSeconds = resumeSeconds
+        self.retryStartup = retryStartup
         self.onChooseAnotherSource = onChooseAnotherSource
         _playbackEngine = StateObject(wrappedValue: playbackEngine ?? PlaybackEngine(persistence: persistence))
     }
@@ -32,11 +34,17 @@ public struct PlayerView: View {
             Color.black.ignoresSafeArea()
             playbackSurface
             if case .failed(let message) = playbackEngine.state {
-                endPanel(symbol: "exclamationmark.triangle", message: message,
-                         button: onChooseAnotherSource == nil ? "Close Player" : "Choose Another Source") {
-                    close(chooseAnother: onChooseAnotherSource != nil)
+                if retryStartup && !playbackEngine.hasPresentedMedia {
+                    ProgressView("Trying another stream…")
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .onAppear { close(chooseAnother: true, automatic: true) }
+                } else {
+                    endPanel(symbol: "exclamationmark.triangle", message: message,
+                             button: onChooseAnotherSource == nil ? "Close Player" : "Choose Another Source") {
+                        close(chooseAnother: onChooseAnotherSource != nil)
+                    }
+                    .accessibilityIdentifier("playback-failure")
                 }
-                .accessibilityIdentifier("playback-failure")
             } else if playbackEngine.state == .completed {
                 endPanel(symbol: "checkmark.circle", message: "Watched", button: "Done") { close() }
                 .accessibilityIdentifier("playback-completed")
@@ -85,13 +93,13 @@ public struct PlayerView: View {
         .background(Color.black.opacity(0.90).ignoresSafeArea())
     }
 
-    private func close(chooseAnother: Bool = false) {
+    private func close(chooseAnother: Bool = false, automatic: Bool = false) {
         guard !closing else { return }
         closing = true
         playbackEngine.cleanupPlayer()
         Task {
             await playbackEngine.waitForProgressWrites()
-            if chooseAnother { onChooseAnotherSource?() }
+            if chooseAnother { onChooseAnotherSource?(automatic) }
             dismiss()
         }
     }

@@ -80,7 +80,7 @@ private final class PlaybackFixtureProtocol: URLProtocol, @unchecked Sendable {
         let name: String
         let asset: String
         var hash: String { String(repeating: key, count: 40) }
-        var filename: String { name + "." + (asset as NSString).pathExtension }
+        var filename: String { (name as NSString).pathExtension == (asset as NSString).pathExtension ? name : name + "." + (asset as NSString).pathExtension }
         var link: String { "https://real-debrid.com/d/fixture-" + key }
         var torrent: [String: Any] {
             ["id": key, "filename": filename, "hash": hash, "bytes": 3000, "status": "downloaded",
@@ -89,8 +89,8 @@ private final class PlaybackFixtureProtocol: URLProtocol, @unchecked Sendable {
     }
 
     static let releases: [Release] = [
-        Release(key: "A", videoID: "tt9000001", name: "Fixture.Film.2020.1080p", asset: "controls.mp4"),
-        Release(key: "B", videoID: "tt9000001", name: "Fixture.Film.2020.720p.Finish", asset: "finish.mp4"),
+        Release(key: "A", videoID: "tt9000001", name: "Fixture.Film.2020.2160p.mkv", asset: "controls.mkv"),
+        Release(key: "B", videoID: "tt9000001", name: "Fixture.Film.2020.1080p.Finish.mp4", asset: "finish.mp4"),
         Release(key: "C", videoID: "tt9000002:1:1", name: "Fixture.Series.2020.S01E01.2160p.Unavailable", asset: "blocked.mkv"),
         Release(key: "D", videoID: "tt9000002:1:1", name: "Fixture.Series.2020.S01E01.1080p.Controls", asset: "controls.mkv"),
         Release(key: "E", videoID: "tt9000002:1:1", name: "Fixture.Series.2020.S01E01.720p.Finish", asset: "mkv-aac.mkv"),

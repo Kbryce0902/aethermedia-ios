@@ -16,7 +16,7 @@ public struct MediaDetailView: View {
     @State private var pendingPlayback: PlaybackRequest?
     @State private var detailsError: String?
     @State private var activePlayback: PlaybackRequest?
-    @State private var chooseAnotherSource = false
+    @State private var retryRequest: SourceRequest?
     @State private var watchedEpisodes: Set<String> = []
 
     @State private var history: [UserWatchProgress] = []
@@ -34,6 +34,7 @@ public struct MediaDetailView: View {
         let id = UUID()
         let episode: Episode?
         let resumeSeconds: Double?
+        let model: SourceSelectionModel
     }
     private struct PlaybackRequest: Identifiable {
         var id: String { stream.id }
@@ -90,7 +91,7 @@ public struct MediaDetailView: View {
             activePlayback = pendingPlayback
             pendingPlayback = nil
         }) { request in
-            SourceSelectionSheet(mediaItem: mediaItem, episode: request.episode, providerManager: providerManager) { stream in
+            SourceSelectionSheet(mediaItem: mediaItem, episode: request.episode, model: request.model) { stream in
                 pendingPlayback = PlaybackRequest(stream: stream, request: request)
                 sourceRequest = nil
             }
@@ -99,15 +100,24 @@ public struct MediaDetailView: View {
             Task {
                 await updateProgress()
                 await onProgressSaved?()
-                if chooseAnotherSource {
-                    chooseAnotherSource = false
-                    findSources(for: selectedEpisode)
+                if let retry = retryRequest {
+                    retryRequest = nil
+                    sourceRequest = retry
                 }
             }
         }) { playback in
             PlayerView(stream: playback.stream, mediaItem: mediaItem, episode: playback.request.episode,
                        resumeSeconds: playback.request.resumeSeconds, persistence: persistence,
-                       onChooseAnotherSource: { chooseAnotherSource = true })
+                       retryStartup: playback.request.model.hasAlternative,
+                       onChooseAnotherSource: { automatic in
+                           if automatic {
+                               retryRequest = playback.request
+                           } else {
+                               playback.request.model.showPicker()
+                               let position = watchProgress?.shouldResume == true ? watchProgress?.positionSeconds : playback.request.resumeSeconds
+                               retryRequest = SourceRequest(episode: playback.request.episode, resumeSeconds: position, model: playback.request.model)
+                           }
+                       })
         }
         .sheet(isPresented: $showingTrailer) {
             if let url = details?.trailerURL { TrailerBrowser(url: url).ignoresSafeArea() }
@@ -157,6 +167,15 @@ public struct MediaDetailView: View {
             }
             .accessibilityLabel(playButtonTitle)
             .accessibilityIdentifier("find-streams")
+            .disabled(isSeries && selectedEpisode == nil)
+            Button { findSources(for: selectedEpisode, automatic: false) } label: {
+                Label("Choose Stream", systemImage: "list.bullet")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 14))
+            }
+            .foregroundStyle(.primary)
+            .accessibilityIdentifier("choose-stream")
             .disabled(isSeries && selectedEpisode == nil)
             HStack(spacing: 24) {
                 Button { toggleWatchlist() } label: {
@@ -266,7 +285,7 @@ public struct MediaDetailView: View {
             if let episode = selectedEpisode { return "Resume \(episode.code)" }
             return progress.formattedRemainingTime.isEmpty ? "Resume" : "Resume (\(progress.formattedRemainingTime))"
         }
-        return selectedEpisode.map { "Find \($0.code) Streams" } ?? "Find Streams"
+        return selectedEpisode.map { "Play \($0.code)" } ?? "Play"
     }
 
     private func updateProgress() async {
@@ -278,7 +297,7 @@ public struct MediaDetailView: View {
         watchedEpisodes = Set(history.filter(\.hasBeenWatched).compactMap(\.episodeId))
     }
 
-    private func findSources(for episode: Episode?) {
+    private func findSources(for episode: Episode?, automatic: Bool = true) {
         selectedEpisode = episode
         if let episode {
             selectedSeason = details?.seasons.first { $0.seasonNumber == episode.seasonNumber }
@@ -289,7 +308,8 @@ public struct MediaDetailView: View {
             guard !Task.isCancelled, selectedEpisode?.id == episode?.id,
                   sourceRequest == nil, activePlayback == nil else { return }
             watchProgress = saved
-            sourceRequest = SourceRequest(episode: episode, resumeSeconds: saved?.shouldResume == true ? saved?.positionSeconds : nil)
+            let model = SourceSelectionModel(item: mediaItem, episode: episode, manager: providerManager, automatic: automatic)
+            sourceRequest = SourceRequest(episode: episode, resumeSeconds: saved?.shouldResume == true ? saved?.positionSeconds : nil, model: model)
         }
     }
 

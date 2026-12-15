@@ -14,7 +14,7 @@ final class PlaybackFlowTests: XCTestCase {
     func testRedLightMKVFailureRecoveryControlsAndResumeAfterRelaunch() throws {
         startFresh()
         openRedLight(title: "Fixture Series")
-        tap(app.buttons["find-streams"])
+        tap(app.buttons["choose-stream"])
         tapSource("2160p.Unavailable")
         tap(app.buttons["Choose Another Source"], timeout: 30)
 
@@ -48,15 +48,24 @@ final class PlaybackFlowTests: XCTestCase {
         let resume = app.buttons["find-streams"]
         waitForLabel("Resume S01E01", on: resume)
         tap(resume)
-        tapSource("1080p.Controls")
+        XCTAssertTrue(app.buttons["extended-play-pause"].waitForExistence(timeout: 40))
         waitForClock { abs($0 - saved) <= 2 }
+        tap(app.buttons["close-player"])
+    }
+
+    func testAutomaticEpisodeAdvancesPastBrokenVideoWithoutPicking() {
+        startFresh()
+        openRedLight(title: "Fixture Series")
+        tap(app.buttons["find-streams"])
+        XCTAssertTrue(app.buttons["extended-play-pause"].waitForExistence(timeout: 40))
+        waitForClock { $0 >= 1 }
         tap(app.buttons["close-player"])
     }
 
     func testCompletionSurvivesRelaunchAndOpensNextSeasonEpisode() {
         startFresh()
         openRedLight(title: "Fixture Series")
-        tap(app.buttons["find-streams"])
+        tap(app.buttons["choose-stream"])
         tapSource("720p.Finish")
         tap(app.buttons["Done"], timeout: 20)
         resumeAppAfterTermination()
@@ -64,8 +73,8 @@ final class PlaybackFlowTests: XCTestCase {
         XCTAssertFalse(app.buttons[showCard].exists)
         tap(app.buttons["continue-tt9000002_tt9000002:2:1"])
         let next = app.buttons["find-streams"]
-        waitForLabel("Find S02E01 Streams", on: next)
-        tap(next)
+        waitForLabel("Play S02E01", on: next)
+        tap(app.buttons["choose-stream"])
         XCTAssertTrue(app.staticTexts["S02E01 • Next Season (fixture)"].waitForExistence(timeout: 8))
         XCTAssertTrue(source("1080p.Next").waitForExistence(timeout: 8))
     }
@@ -74,7 +83,7 @@ final class PlaybackFlowTests: XCTestCase {
         startFresh()
         openRedLight(title: "Fixture Film")
         tap(app.buttons["find-streams"])
-        tapSource("Fixture.Film.2020.720p.Finish")
+        // An automatic pick of the longer 4K MKV cannot finish within this deadline.
         tap(app.buttons["Done"], timeout: 20)
         resumeAppAfterTermination()
 
