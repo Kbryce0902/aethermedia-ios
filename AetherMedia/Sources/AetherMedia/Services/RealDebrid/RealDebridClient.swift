@@ -303,7 +303,7 @@ public final class RealDebridClient: RealDebridClientProtocol, @unchecked Sendab
         }
         if response.statusCode == 429 {
             let delay = retryDelay(response)
-            guard !AutomaticLookup.isAutomatic, rateAttempts < 2, delay <= 30 else { throw RealDebridError.rateLimited(retryAfter: delay) }
+            guard rateAttempts < 2, delay <= 30 else { throw RealDebridError.rateLimited(retryAfter: delay) }
             try await Task.sleep(nanoseconds: UInt64(delay) * 1_000_000_000)
             return try await authorizedRequest(path: path, query: query, method: method, body: body,
                                                emptyCollectionOnNoContent: emptyCollectionOnNoContent,
@@ -421,14 +421,6 @@ public final class RealDebridClient: RealDebridClientProtocol, @unchecked Sendab
     private func requireAccount(_ generation: Int) throws {
         try Task.checkCancellation()
         guard locked({ authGeneration == generation }) else { throw CancellationError() }
-    }
-
-    func inventoryForPlayback() async throws -> CloudInventory {
-        let generation = locked { authGeneration }
-        // A recent-page hint for ranking only. Resolution always checks fresh pages.
-        let page = try await getTorrentPage(offset: 0, limit: 100)
-        try requireAccount(generation)
-        return CloudInventory(page: page)
     }
 
     private func reusableTorrent(hash: String, fileIndex: Int?, fileName: String?, season: Int?, episode: Int?, generation: Int) async throws -> RDTorrentInfo? {

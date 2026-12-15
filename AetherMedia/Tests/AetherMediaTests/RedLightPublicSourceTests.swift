@@ -10,7 +10,7 @@ final class RedLightPublicSourceTests: XCTestCase {
             throw XCTSkip("Public source service check is opt-in and runs separately from isolated tests.")
         }
         var config = RedLightConfiguration()
-        config.enabled = [.comet, .mediafusion, .zilean, .torz, .torrentio, .piratebay, .torrentdownloads, .webtorrent, .archive]
+        config.enabled = [.comet, .mediafusion, .zilean, .torz, .torrentio, .piratebay, .torrentdownloads]
         let fixed = config
         let client = RedLightSourceClient(configuration: { fixed })
         let result = try await client.discover(for: MediaItem(id: "tt1254207", title: "Big Buck Bunny", releaseYear: 2008, imdbId: "tt1254207"), episode: nil)
@@ -26,7 +26,7 @@ final class RedLightPublicSourceTests: XCTestCase {
         for report in result.reports {
             print("Red Light public check: \(report.name), \(report.status), \(report.accepted) accepted")
         }
-        XCTAssertEqual(result.reports.count, 9)
+        XCTAssertEqual(result.reports.count, 7)
         XCTAssertGreaterThan(result.sources.count, 0, "No enabled real service returned an accepted public fixture source.")
     }
 }

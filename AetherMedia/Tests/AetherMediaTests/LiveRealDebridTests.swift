@@ -158,20 +158,6 @@ final class LiveRealDebridTests: XCTestCase {
             }
 
             // Select only the published Creative Commons fixture. Never unrestrict a personal file.
-            var serviceSettings = RedLightConfiguration()
-            serviceSettings.enabled = [.webtorrent, .comet]
-            let config = serviceSettings
-            let film = MediaItem(id: "tt1254207", title: "Big Buck Bunny", releaseYear: 2008)
-            let red = RedLightNativeProvider(client: RedLightSourceClient(configuration: { config }))
-            let releases = try await red.discoverSources(for: film, episode: nil)
-            let ranker = StreamRanking(item: film, episode: nil, policy: ViewingPolicy())
-            let matches = releases.filter { $0.infoHash == demoHash && ranker.acceptable($0) }
-            guard let candidate = ranker.sorted(matches.map { ($0, 0.0) }).first else {
-                record("public_discovery", "failed")
-                throw TestFailure.failed
-            }
-            record("public_discovery", "passed")
-
             // Public Creative Commons test torrent, from https://webtorrent.io/free-torrents.
             // Only create a test entry when the full pre-existing cloud list was readable.
             guard complete && unreadable == 0 else {
@@ -217,8 +203,7 @@ final class LiveRealDebridTests: XCTestCase {
             record("public_torrent_preparation", "passed")
             let file = try ready.requestedVideo(fileIndex: nil, fileName: nil)
             let unrestricted = try await client.unrestrictLink(ready.link(forFileId: file.id))
-            let playable = try RealDebridClient.playable(from: unrestricted, selectedFilePath: file.path).withOriginalSource(candidate)
-            guard ranker.validatesFile(playable.filename, source: candidate) else { throw TestFailure.unsafeState }
+            let playable = try RealDebridClient.playable(from: unrestricted, selectedFilePath: file.path)
             record("public_unrestrict", "passed")
             try await verifyPublicPlayback(playable, record: record)
         } catch {

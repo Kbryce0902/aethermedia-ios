@@ -1,5 +1,13 @@
 # AetherMedia handoff
 
+## 0.4.3 (build 14) · December 15, 2026
+
+### Restore the working release
+
+0.4.2 still failed on the phone. Its four automatic attempts received code 35. The manual screenshot shows a refusal when adding a source. The successful 0.3.7 selection and its route are unknown. The rollback uses the source commit of the actual 0.3.7 IPA, 7df9fa238de060c266d9713ee8a880d0082c539c. Verify the recorded Git blobs before packaging.
+
+Restored provider management, Red Light, direct imports, cloud, Real-Debrid, both players, the selection model and sheet, and the original fixture tests. Removed the automatic session, stream ranking and automatic attempt loop. MediaDetailView keeps the 0.4.2 artwork and layout and presents the manual 0.3.7 picker. Search again calls ProviderManager for titles and includes a Cloud filter. Settings retains the current appearance switch. No account reauthorization or watch data reset is part of this change.
+
 ## 0.4.2 (build 13) · December 15, 2026
 
 ### Investigation

@@ -93,7 +93,6 @@ public struct SourceStream: Identifiable, Codable, Sendable, Equatable, Hashable
     public let directURL: URL?
     public let targetSeason: Int?
     public let targetEpisode: Int?
-    public let mediaHints: String?
     
     public init(
         id: String = UUID().uuidString,
@@ -114,8 +113,7 @@ public struct SourceStream: Identifiable, Codable, Sendable, Equatable, Hashable
         cloudTorrentId: String? = nil,
         directURL: URL? = nil,
         targetSeason: Int? = nil,
-        targetEpisode: Int? = nil,
-        mediaHints: String? = nil
+        targetEpisode: Int? = nil
     ) {
         self.id = id
         self.title = title
@@ -136,7 +134,6 @@ public struct SourceStream: Identifiable, Codable, Sendable, Equatable, Hashable
         self.directURL = directURL
         self.targetSeason = targetSeason
         self.targetEpisode = targetEpisode
-        self.mediaHints = mediaHints
     }
     
     public var formattedSize: String {

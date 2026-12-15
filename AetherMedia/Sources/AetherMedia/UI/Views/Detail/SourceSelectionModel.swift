@@ -19,18 +19,6 @@ public final class SourceSelectionModel: ObservableObject {
     @Published public private(set) var resolutionFailure: SourceResolutionFailure?
     @Published public private(set) var resolvingSourceId: String?
 
-    @Published private(set) var readyHashes: Set<String> = []
-
-    func loadInventory() async {
-        guard item.type != .cloudTorrent, let snapshot = await manager.pickerInventory(),
-              !Task.isCancelled else { return }
-        readyHashes = snapshot.ready
-    }
-
-    func inCloud(_ source: SourceStream) -> Bool {
-        source.isRealDebridCached || source.infoHash.map { readyHashes.contains($0.uppercased()) } == true
-    }
-
     private let item: MediaItem
     private let episode: Episode?
     private let manager: ProviderManager
@@ -78,8 +66,6 @@ public final class SourceSelectionModel: ObservableObject {
         } catch {
             guard !Task.isCancelled, generation == resolutionGeneration else { return nil }
             let diagnostic = (error as? RealDebridError)?.diagnosticDetails
-            if let diagnostic { await PlaybackLog.shared.record("Manual · " + diagnostic) }
-            guard !Task.isCancelled, generation == resolutionGeneration else { return nil }
             resolutionFailure = SourceResolutionFailure(sourceId: source.id, message: error.localizedDescription,
                                                         diagnosticDetails: diagnostic)
             return nil

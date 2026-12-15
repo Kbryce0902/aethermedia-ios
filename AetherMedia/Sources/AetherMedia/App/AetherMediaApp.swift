@@ -3,13 +3,9 @@ import SwiftUI
 @main
 @MainActor
 public struct AetherMediaApp: App {
-    @UIApplicationDelegateAdaptor(PlayerOrientationDelegate.self) private var playerOrientationDelegate
     @AppStorage("appearance") private var appearance = "dark"
 
-    public init() {
-        UserDefaults.standard.register(defaults: ["autoplayNext": true])
-        _ = NetworkConditions.shared
-    }
+    public init() {}
 
     public var body: some Scene {
         WindowGroup {

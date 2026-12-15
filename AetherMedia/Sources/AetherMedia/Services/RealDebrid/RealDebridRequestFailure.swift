@@ -35,21 +35,10 @@ public struct RealDebridRequestFailure: LocalizedError, Sendable, Equatable {
         self.code = code
     }
 
-    // A status alone cannot establish the provider's content classification.
-    var isContentRestriction: Bool {
-        switch operation {
-        case .addSource, .torrentInfo, .selectFile, .playbackLink: return code == 35
-        default: return false
-        }
-    }
-
     public var errorDescription: String? {
         let step = operation.rawValue.lowercased()
-        if isContentRestriction {
-            return "Real-Debrid refused this file while \(step) (code 35, “Infringing file”)."
-        }
         if code == 35 {
-            return "Real-Debrid returned code 35 (“Infringing file”) while \(step)."
+            return "Real-Debrid refused this source while \(step). It reported ‘Infringing file’ (code 35)."
         }
         if code == 36 {
             return "Real-Debrid reported its fair usage limit while \(step). Check your account before retrying."

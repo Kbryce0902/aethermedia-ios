@@ -13,7 +13,7 @@ public struct SearchView: View {
     @State private var filter: Scope = .all
 
     private enum Scope: String, CaseIterable {
-        case all = "All", movies = "Movies", shows = "TV Shows"
+        case all = "All", movies = "Movies", shows = "TV Shows", cloud = "Cloud"
     }
 
     private let providerManager: ProviderManager
@@ -32,6 +32,7 @@ public struct SearchView: View {
     private var matches: [MediaItem] {
         switch filter {
         case .all: return results
+        case .cloud: return results.filter { $0.type == .cloudTorrent }
         case .movies: return results.filter { $0.type == .movie }
         case .shows: return results.filter { $0.type == .tvShow || $0.type == .anime }
         }
@@ -142,7 +143,7 @@ public struct SearchView: View {
             let items: [MediaItem]
             if SourceStream.normalizedMagnet(input) != nil {
                 guard providerManager.allProviders().contains(where: { $0.id == "builtin.magnet" && $0.isEnabled }) else {
-                    errorMessage = "Manual import is turned off in Advanced Settings."
+                    errorMessage = "Manual import is turned off in Settings."
                     return
                 }
                 items = try await providerManager.search(query: input)
@@ -150,8 +151,7 @@ public struct SearchView: View {
                 errorMessage = "Enter a movie or TV show title."
                 return
             } else {
-                // Keep private cloud filenames and large cloud inventory requests out of browsing.
-                items = try await metadata.search(query: input)
+                items = try await providerManager.search(query: input)
             }
             try Task.checkCancellation()
             results = items

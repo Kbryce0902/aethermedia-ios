@@ -14,58 +14,6 @@ public final class ProviderManager: @unchecked Sendable {
     private let lock = NSLock()
     private var providers: [any MediaProviderProtocol] = []
     private var disabledIds: Set<String>
-    private var failures: [String: (count: Int, until: Date)] = [:]
-    var canReadInventory: Bool { debridClient is RealDebridClient && accountConnected }
-
-    func pickerInventory() async -> CloudInventory? {
-        guard let client = debridClient as? RealDebridClient, client.isAuthenticated else { return nil }
-        return try? await AutomaticLookup.$isAutomatic.withValue(true) { try await client.inventoryForPlayback() }
-    }
-
-    var accountConnected: Bool { debridClient.isAuthenticated }
-
-    private func report(_ id: String, failed: Bool) {
-        locked {
-            if !failed { failures.removeValue(forKey: id); return }
-            let count = (failures[id]?.count ?? 0) + 1
-            failures[id] = (count, Date().addingTimeInterval(count >= 2 ? 90 : 0))
-        }
-    }
-
-    func streamResults(for item: MediaItem, episode: Episode?, sink: AsyncStream<DiscoveryEvent>.Continuation) async {
-        let enabled = active(.sourceDiscovery).filter { provider in
-            provider.supportedTypes.contains(item.type) && locked { (failures[provider.id]?.until ?? .distantPast) <= Date() }
-        }
-        let hasTorrentio = enabled.contains { ($0 as? BuiltInTorrentioProvider)?.usesDefaultEndpoint == true }
-        await withTaskGroup(of: Void.self) { group in
-            if let client = debridClient as? RealDebridClient, client.isAuthenticated {
-                group.addTask {
-                    if let snapshot = try? await client.inventoryForPlayback() { sink.yield(.inventory(snapshot)) }
-                }
-            }
-            for provider in enabled {
-                group.addTask { [self] in
-                    do {
-                        try Task.checkCancellation()
-                        if let red = provider as? RedLightNativeProvider {
-                            _ = try await red.client.discover(for: item, episode: episode, onBatch: { result in
-                                sink.yield(.batch(result.sources))
-                            }, skipDefaultTorrentio: hasTorrentio)
-                        } else {
-                            let result = try await provider.discoverSourceResult(for: item, episode: episode)
-                            sink.yield(.batch(result.sources))
-                        }
-                        report(provider.id, failed: false)
-                    } catch {
-                        guard !Task.isCancelled else { return }
-                        report(provider.id, failed: true)
-                        await PlaybackLog.shared.record("Search unavailable · "+provider.displayName)
-                    }
-                }
-            }
-        }
-    }
-
     private var sourceWarnings: [String] = []
     private let preferences: UserDefaults?
     private let debridClient: RealDebridClientProtocol
@@ -167,17 +115,14 @@ public final class ProviderManager: @unchecked Sendable {
         locked { sourceWarnings = warnings }
         let sources = batches.flatMap(\.sources)
         var seen = Set<String>()
-        let sorted = sources.sorted { a, b in
+        let sorted = sources.filter {
+            let key = "\($0.providerId ?? ""):\($0.cloudTorrentId ?? $0.infoHash ?? $0.directURL?.absoluteString ?? $0.id):\($0.fileIndex ?? -1)"
+            return seen.insert(key).inserted
+        }.sorted { a, b in
             if a.isRealDebridCached != b.isRealDebridCached { return a.isRealDebridCached }
             if a.resolution != b.resolution { return a.resolution > b.resolution }
             if a.quality != b.quality { return a.quality > b.quality }
-            if a.seeds != b.seeds { return (a.seeds ?? -1) > (b.seeds ?? -1) }
-            if a.providerId != b.providerId { return (a.providerId ?? "") > (b.providerId ?? "") }
-            return a.id < b.id
-        }.filter { source in
-            // Manual choices retain distinct provider routes, including different
-            // filename hints or direct links for the same underlying file.
-            seen.insert((source.providerId ?? "") + ":" + source.identity).inserted
+            return (a.seeds ?? 0) > (b.seeds ?? 0)
         }
         if sorted.isEmpty, let warning = warnings.first, batches.allSatisfy({ $0.reports.isEmpty }) {
             throw ProviderServiceError.unavailable(warning)

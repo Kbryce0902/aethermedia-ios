@@ -3,11 +3,11 @@ import Foundation
 public struct RedLightNativeProvider: MediaProviderProtocol {
     public let id = "native.redlight"
     public let displayName = "Red Light"
-    public let version = "0.4.0"
+    public let version = "0.3.6"
     public let capabilities: ProviderCapabilities = [.sourceDiscovery, .directPlayback]
     public let isEnabled = true, priority = 99
     public let supportedTypes: [MediaType] = [.movie, .tvShow, .anime]
-    let client: RedLightSourceClient
+    private let client: RedLightSourceClient
     public init(client: RedLightSourceClient = RedLightSourceClient()) { self.client = client }
     public func fetchCatalog(category: CatalogCategory) async throws -> [MediaItem] { [] }
     public func search(query: String) async throws -> [MediaItem] { [] }

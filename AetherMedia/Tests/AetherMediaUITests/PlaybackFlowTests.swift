@@ -5,43 +5,20 @@ final class PlaybackFlowTests: XCTestCase {
     private let app = XCUIApplication()
     private let showCard = "continue-tt9000002_tt9000002:1:1"
 
-    private func startFresh(manual: Bool = true, light: Bool = false, quality: String = "4K", restricted: Bool = false) {
-        app.launchArguments = ["-manualSource", manual ? "YES" : "NO", "-quality", quality, "-autoplayNext", "YES", "-appearance", light ? "light" : "dark"]
-        if restricted { app.launchArguments.append("-simulateRestrictedAdds") }
+    private func startFresh() {
         continueAfterFailure = false
         app.launchEnvironment["AETHERMEDIA_FLOW_PROFILE"] = UUID().uuidString
         app.launch()
     }
 
-    func testAutomaticRefusalCountsOnlyCheckedSourcesAndLeavesManualSelectionAvailable() {
-        startFresh(manual: false, restricted: true)
-        openRedLight(title: "Fixture Series")
-        tap(app.buttons["find-streams"])
-        let refusal = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Real-Debrid returned code 35")).firstMatch
-        XCTAssertTrue(refusal.waitForExistence(timeout: 15))
-        tap(app.buttons["Change Source"])
-        let choice = source("1080p.Controls")
-        XCTAssertTrue(choice.waitForExistence(timeout: 10))
-        XCTAssertTrue(choice.isEnabled)
-        XCTAssertFalse(choice.label.contains("Blocked"))
-    }
-
-    func testManualAddRefusalLeavesOtherChoicesEnabled() {
-        startFresh(restricted: true)
-        openRedLight(title: "Fixture Film")
-        tap(app.buttons["find-streams"])
-        tapSource("Fixture.Film.2020.1080p")
-        let explanation = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Infringing file")).firstMatch
-        XCTAssertTrue(explanation.waitForExistence(timeout: 10))
-        XCTAssertTrue(source("Fixture.Film.2020.1080p").isEnabled)
-        XCTAssertTrue(source("720p.Finish").isEnabled)
-    }
-
     func testRedLightMKVFailureRecoveryControlsAndResumeAfterRelaunch() throws {
-        startFresh(manual: false)
+        startFresh()
         openRedLight(title: "Fixture Series")
         tap(app.buttons["find-streams"])
-        // UHD is preferred. The blocked MKV must recover to the 1080p MKV without a picker.
+        tapSource("2160p.Unavailable")
+        tap(app.buttons["Choose Another Source"], timeout: 30)
+
+        tapSource("1080p.Controls")
         let playPause = app.buttons["extended-play-pause"]
         let forward = app.buttons["extended-forward"]
         let back = app.buttons["extended-back"]
@@ -71,6 +48,7 @@ final class PlaybackFlowTests: XCTestCase {
         let resume = app.buttons["find-streams"]
         waitForLabel("Resume S01E01", on: resume)
         tap(resume)
+        tapSource("1080p.Controls")
         waitForClock { abs($0 - saved) <= 2 }
         tap(app.buttons["close-player"])
     }
@@ -86,7 +64,7 @@ final class PlaybackFlowTests: XCTestCase {
         XCTAssertFalse(app.buttons[showCard].exists)
         tap(app.buttons["continue-tt9000002_tt9000002:2:1"])
         let next = app.buttons["find-streams"]
-        waitForLabel("Play S02E01", on: next)
+        waitForLabel("Find S02E01 Streams", on: next)
         tap(next)
         XCTAssertTrue(app.staticTexts["S02E01 • Next Season (fixture)"].waitForExistence(timeout: 8))
         XCTAssertTrue(source("1080p.Next").waitForExistence(timeout: 8))
@@ -102,25 +80,6 @@ final class PlaybackFlowTests: XCTestCase {
 
         XCTAssertTrue(app.buttons["catalog-tt9000001"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["continue-tt9000001"].exists)
-    }
-
-    func testAutoNextStartsTheNextSeasonWithoutAnExtraTap() {
-        startFresh(manual: false, light: true, quality: "HD")
-        openRedLight(title: "Fixture Series")
-        tap(app.buttons["find-streams"])
-        XCTAssertTrue(app.buttons["play-next-episode"].waitForExistence(timeout: 25))
-        XCTAssertTrue(app.buttons["play-next-episode"].waitForNonExistence(timeout: 15))
-        waitForClock { $0 > 1 }
-        tap(app.buttons["close-player"])
-        waitForLabel("Resume S02E01", on: app.buttons["find-streams"])
-    }
-
-    func testMovieStartsWithoutOpeningPicker() {
-        startFresh(manual: false, light: true)
-        openRedLight(title: "Fixture Film")
-        tap(app.buttons["find-streams"])
-        tap(app.buttons["close-player"], timeout: 14)
-        XCTAssertTrue(app.buttons["find-streams"].waitForExistence(timeout: 8))
     }
 
     private func openRedLight(title: String) {
@@ -162,7 +121,7 @@ final class PlaybackFlowTests: XCTestCase {
         let expectation = XCTNSPredicateExpectation(predicate: NSPredicate { [weak self] _, _ in
             self?.playbackSeconds().map(predicate) == true
         }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 38), .completed,
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation], timeout: 14), .completed,
                        "Unexpected playback position \(playbackSeconds().map(String.init) ?? "unavailable")", file: file, line: line)
     }
 

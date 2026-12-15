@@ -1,0 +1,37 @@
+{
+  "baseline": "7df9fa238de060c266d9713ee8a880d0082c539c",
+  "version": "0.4.3",
+  "exact_git_blobs": {
+    "AetherMedia/Sources/AetherMedia/App/PlaybackFlowFixture.swift": "4fdd0af977105e1cb275ea9ba8e45f431207f554",
+    "AetherMedia/Sources/AetherMedia/Core/Models/ContinueWatchingEntry.swift": "429376b29c16e676a594f8df5b6eb771a50148cf",
+    "AetherMedia/Sources/AetherMedia/Core/Models/EpisodeReleaseMatcher.swift": "5590fdeb3ee45ae253e8262392ff95d6b30d6e3c",
+    "AetherMedia/Sources/AetherMedia/Core/Models/PlayableStream.swift": "27fb9169fc4a1a1bb68b19f737297bf029f6a142",
+    "AetherMedia/Sources/AetherMedia/Core/Models/RealDebridModels.swift": "9575cb0a449613c5e588e2c3a8978d7a1acb9654",
+    "AetherMedia/Sources/AetherMedia/Core/Models/SourceStream.swift": "590b679329a0ba3f28850d1293e2172b579703dc",
+    "AetherMedia/Sources/AetherMedia/Core/Models/UserWatchProgress.swift": "b8179eafeb0bb52dde6dab059d5590d17b5fe4e4",
+    "AetherMedia/Sources/AetherMedia/Core/Security/KeychainService.swift": "a76f826f6ccfa21d7ab9ccbe9885489aa9d81cef",
+    "AetherMedia/Sources/AetherMedia/Services/Playback/ExtendedPlaybackController.swift": "dad1a0bef87785ee545c8beaa3f26bd1371fd8a2",
+    "AetherMedia/Sources/AetherMedia/Services/Playback/FormatSupportEvaluator.swift": "b3a9d7cc5f7a79b8f42dc160cdb58f8a6c7fc7d2",
+    "AetherMedia/Sources/AetherMedia/Services/Playback/PlaybackEngine.swift": "16029bad23c1f9bcb1626f4615849fadc80b9a77",
+    "AetherMedia/Sources/AetherMedia/Services/Providers/BuiltInTorrentioProvider.swift": "9aa2d642706d9aa67dc7e2a477900cb815f75739",
+    "AetherMedia/Sources/AetherMedia/Services/Providers/DebridCloudProvider.swift": "278c43b9e68002252364b51113f221330b8b557d",
+    "AetherMedia/Sources/AetherMedia/Services/Providers/ManualMagnetProvider.swift": "b4268c784ab2d6c9524905fb6d2b825137ccd112",
+    "AetherMedia/Sources/AetherMedia/Services/Providers/MediaProviderProtocol.swift": "b8ffa4292791aeb289d0a149fae9abd50615310f",
+    "AetherMedia/Sources/AetherMedia/Services/Providers/ProviderManager.swift": "6d3863e8b7b757b66f98398beb6688fe70bea11f",
+    "AetherMedia/Sources/AetherMedia/Services/Providers/RedLightConfiguration.swift": "9c139f1565568edf15ec8fefd6a4c6826d7786b5",
+    "AetherMedia/Sources/AetherMedia/Services/Providers/RedLightProvider.swift": "94880307d058f164becb8d5cb5ed5204c50d4c9f",
+    "AetherMedia/Sources/AetherMedia/Services/Providers/RedLightSourceClient.swift": "b6c7c560684288bafbcdb0e45f706570b4ccf9b1",
+    "AetherMedia/Sources/AetherMedia/Services/RealDebrid/RealDebridClient.swift": "917ef6d142cb8f757b81b09678c65951524c0249",
+    "AetherMedia/Sources/AetherMedia/Services/RealDebrid/RealDebridRequestFailure.swift": "982edce64ca152f832aabd0df145632473265aeb",
+    "AetherMedia/Sources/AetherMedia/UI/Views/Auth/DeviceAuthorizationView.swift": "3da50cff493fb60bb18d815510ed92312b356fa5",
+    "AetherMedia/Sources/AetherMedia/UI/Views/Detail/SourceSelectionModel.swift": "f7954804dd6c445128e88b12540ff9a1a22add6b",
+    "AetherMedia/Sources/AetherMedia/UI/Views/Detail/SourceSelectionSheet.swift": "cef10faadda61357174befe6d406ea361829fd15",
+    "AetherMedia/Sources/AetherMedia/UI/Views/Player/ExtendedVideoPlayer.swift": "d2cd5d050cf28db6325ea79dc1c850c6043591b5",
+    "AetherMedia/Sources/AetherMedia/UI/Views/Player/PlayerView.swift": "0143a9accd4542b4d59ae76dc3d0f928fbcd005e"
+  },
+  "unchanged_sections_in_MediaDetailView": [
+    "findSources",
+    "loadDetails",
+    "source sheet dismissal and PlayerView cover"
+  ]
+}

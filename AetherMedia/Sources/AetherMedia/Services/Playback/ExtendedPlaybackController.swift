@@ -26,10 +26,6 @@ public final class ExtendedPlaybackController: NSObject, ObservableObject, VLCMe
     public var onStateChange: ((PlaybackState) -> Void)?
     public var onTimeUpdate: ((Double, Double) -> Void)?
 
-    private let preferences: PlaybackPreferences
-    private var appliedAudio = false
-    private var appliedSubtitles = false
-    private var trackTask: Task<Void, Never>?
     private let owner = VLCPlaybackOwner()
     private var player: VLCMediaPlayer { owner.player }
     private var resumeSeconds: Double?
@@ -45,12 +41,7 @@ public final class ExtendedPlaybackController: NSObject, ObservableObject, VLCMe
     public var hasVideoOutput: Bool { player.hasVideoOut }
     var isRestoringPosition: Bool { resumeSeconds != nil || wasRestoring }
 
-    public convenience init(stream: PlayableStream, resumeSeconds: Double? = nil) {
-        self.init(stream: stream, resumeSeconds: resumeSeconds, preferences: PlaybackPreferences())
-    }
-
-    init(stream: PlayableStream, resumeSeconds: Double?, preferences: PlaybackPreferences) {
-        self.preferences = preferences
+    public init(stream: PlayableStream, resumeSeconds: Double? = nil) {
         self.resumeSeconds = resumeSeconds.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
         super.init()
         surface.backgroundColor = .black
@@ -132,26 +123,12 @@ public final class ExtendedPlaybackController: NSObject, ObservableObject, VLCMe
         }
     }
 
-    func setRate(_ rate: Float) {
-        guard !stopped, rate.isFinite, (0.5...2).contains(rate) else { return }
-        player.rate = rate
-    }
-
-    func setFill(_ fill: Bool) {
-        // The pinned VLCKit names these VLCVideoFitLarger and VLCVideoFitSmaller.
-        if let mode = VLCMediaPlayer.VideoFitMode(rawValue: fill ? 2 : 1) {
-            player.videoFitMode = mode
-        }
-    }
-
     public func selectAudio(id: String) {
-        appliedAudio = true
         player.audioTracks.first { $0.trackId == id }?.isSelectedExclusively = true
         refreshTracks()
     }
 
     public func selectSubtitle(id: String?) {
-        appliedSubtitles = true
         if let id { player.textTracks.first { $0.trackId == id }?.isSelectedExclusively = true }
         else { player.deselectAllTextTracks() }
         refreshTracks()
@@ -160,7 +137,6 @@ public final class ExtendedPlaybackController: NSObject, ObservableObject, VLCMe
     public func stop() {
         guard !stopped else { return }
         stopped = true
-        trackTask?.cancel()
         seekTask?.cancel()
         player.delegate = nil
         player.stop()
@@ -174,24 +150,6 @@ public final class ExtendedPlaybackController: NSObject, ObservableObject, VLCMe
         guard !stopped, !state.isTerminal, state != value else { return }
         state = value
         onStateChange?(value)
-    }
-
-    private func applyTrackPreferences() {
-        guard !stopped, !state.isTerminal else { return }
-        if !appliedAudio, let track = player.audioTracks.first(where: {
-            PlaybackPreferences.matches(preferences.audio, language: $0.language, name: $0.trackName)
-        }) {
-            appliedAudio = true
-            if !track.isSelected { track.isSelectedExclusively = true }
-        }
-        if !appliedSubtitles, let preferred = preferences.subtitles,
-           let track = player.textTracks.first(where: {
-               PlaybackPreferences.matches(preferred, language: $0.language, name: $0.trackName)
-           }) {
-            appliedSubtitles = true
-            if !track.isSelected { track.isSelectedExclusively = true }
-        }
-        refreshTracks()
     }
 
     private func refreshTracks() {
@@ -210,10 +168,6 @@ public final class ExtendedPlaybackController: NSObject, ObservableObject, VLCMe
         if seekable != canSeek { canSeek = seekable }
 
         if let resumeSeconds, didPlay, canSeek {
-            guard resumeSeconds < durationSeconds else {
-                setState(.failed("This video ends before your saved position."))
-                return
-            }
             self.resumeSeconds = nil
             requestSeek(resumeSeconds, restoring: true)
             return
@@ -278,17 +232,7 @@ public final class ExtendedPlaybackController: NSObject, ObservableObject, VLCMe
                     return
                 }
                 self.updateTimeline()
-                self.applyTrackPreferences()
-                // Track metadata can arrive just after the first frame. Manual choices
-                // remain authoritative when this refresh or a later play event runs.
-                if self.trackTask == nil {
-                    self.trackTask = Task { [weak self] in
-                        for delay in [400, 1_200, 3_000] {
-                            do { try await Task.sleep(for: .milliseconds(delay)) } catch { return }
-                            self?.applyTrackPreferences()
-                        }
-                    }
-                }
+                self.refreshTracks()
                 self.setState(.playing)
             case .paused:
                 self.updateTimeline()

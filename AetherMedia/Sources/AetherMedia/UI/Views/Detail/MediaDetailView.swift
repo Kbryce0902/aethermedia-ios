@@ -1,31 +1,55 @@
 import SwiftUI
 import SafariServices
 
+/// Media Details screen displaying artwork, synopsis, seasons/episodes, and source selection
 @MainActor
 public struct MediaDetailView: View {
     public let mediaItem: MediaItem
+
     @State private var details: MediaDetails?
-    @State private var similar: [MediaItem] = []
     @State private var selectedSeason: Season?
     @State private var selectedEpisode: Episode?
     @State private var isInWatchlist = false
     @State private var isFavorite = false
+    @State private var watchProgress: UserWatchProgress?
+    @State private var sourceRequest: SourceRequest?
+    @State private var pendingPlayback: PlaybackRequest?
+    @State private var detailsError: String?
+    @State private var activePlayback: PlaybackRequest?
+    @State private var chooseAnotherSource = false
+    @State private var watchedEpisodes: Set<String> = []
+
     @State private var history: [UserWatchProgress] = []
-    @State private var active: WatchRequest?
-    @State private var detailsError = false
+    @State private var similar: [MediaItem] = []
     @State private var showingTrailer = false
     @State private var didStart = false
-    @State private var loadedHistory = false
-
+    private var isSeries: Bool { mediaItem.type == .tvShow || mediaItem.type == .anime }
+    private let playImmediately: Bool
     private let providerManager: ProviderManager
     private let persistence: PersistenceServiceProtocol
     private let metadata: StremioMetadataClient
     private let onProgressSaved: (() async -> Void)?
-    private let playImmediately: Bool
 
-    public init(mediaItem: MediaItem, initialEpisode: Episode? = nil, providerManager: ProviderManager = .shared,
-                persistence: PersistenceServiceProtocol = PersistenceService.shared, metadata: StremioMetadataClient = .shared,
-                onProgressSaved: (() async -> Void)? = nil, playImmediately: Bool = false) {
+    private struct SourceRequest: Identifiable {
+        let id = UUID()
+        let episode: Episode?
+        let resumeSeconds: Double?
+    }
+    private struct PlaybackRequest: Identifiable {
+        var id: String { stream.id }
+        let stream: PlayableStream
+        let request: SourceRequest
+    }
+
+    public init(
+        mediaItem: MediaItem,
+        initialEpisode: Episode? = nil,
+        providerManager: ProviderManager = .shared,
+        persistence: PersistenceServiceProtocol = PersistenceService.shared,
+        metadata: StremioMetadataClient = .shared,
+        onProgressSaved: (() async -> Void)? = nil,
+        playImmediately: Bool = false
+    ) {
         self.mediaItem = mediaItem
         self.providerManager = providerManager
         self.persistence = persistence
@@ -35,22 +59,12 @@ public struct MediaDetailView: View {
         _selectedEpisode = State(initialValue: initialEpisode)
     }
 
-    private var isSeries: Bool { mediaItem.type == .tvShow || mediaItem.type == .anime }
-    private var episodes: [Episode] { details?.seasons.flatMap(\.episodes) ?? [] }
-    private var progress: UserWatchProgress? { history.first { $0.episodeId == selectedEpisode?.id } }
-    private var playTitle: String {
-        if let episode = selectedEpisode {
-            return (progress?.shouldResume == true ? "Resume " : "Play ") + episode.code
-        }
-        return progress?.shouldResume == true ? "Resume" : "Play"
-    }
-
     public var body: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 18) {
                 hero
                 actions.padding(.horizontal, 20)
-                if detailsError {
+                if detailsError != nil {
                     Button("More details unavailable. Try again") { Task { await loadDetails() } }
                         .padding(.horizontal, 20)
                 }
@@ -61,16 +75,39 @@ public struct MediaDetailView: View {
             .padding(.bottom, 36)
         }
         .navigationBarTitleDisplayMode(.inline)
-        .task { await loadDetails() }
-        .sensoryFeedback(.selection, trigger: isInWatchlist)
-        .fullScreenCover(item: $active, onDismiss: {
-            Task {
-                await updateHistory(selectNext: true)
-                await onProgressSaved?()
+        .task {
+            await loadDetails()
+            guard !Task.isCancelled else { return }
+            if playImmediately && !didStart && (!isSeries || selectedEpisode != nil) {
+                didStart = true
+                findSources(for: selectedEpisode)
+            } else if let details, !details.genres.isEmpty {
+                similar = (try? await metadata.similar(to: mediaItem, genres: details.genres)) ?? []
             }
+        }
+        .sensoryFeedback(.selection, trigger: isInWatchlist)
+        .sheet(item: $sourceRequest, onDismiss: {
+            activePlayback = pendingPlayback
+            pendingPlayback = nil
         }) { request in
-            WatchSessionView(item: mediaItem, request: request, episodes: episodes, runtime: details?.runtimeMinutes,
-                             manager: providerManager, persistence: persistence)
+            SourceSelectionSheet(mediaItem: mediaItem, episode: request.episode, providerManager: providerManager) { stream in
+                pendingPlayback = PlaybackRequest(stream: stream, request: request)
+                sourceRequest = nil
+            }
+        }
+        .fullScreenCover(item: $activePlayback, onDismiss: {
+            Task {
+                await updateProgress()
+                await onProgressSaved?()
+                if chooseAnotherSource {
+                    chooseAnotherSource = false
+                    findSources(for: selectedEpisode)
+                }
+            }
+        }) { playback in
+            PlayerView(stream: playback.stream, mediaItem: mediaItem, episode: playback.request.episode,
+                       resumeSeconds: playback.request.resumeSeconds, persistence: persistence,
+                       onChooseAnotherSource: { chooseAnotherSource = true })
         }
         .sheet(isPresented: $showingTrailer) {
             if let url = details?.trailerURL { TrailerBrowser(url: url).ignoresSafeArea() }
@@ -109,18 +146,18 @@ public struct MediaDetailView: View {
 
     private var actions: some View {
         VStack(spacing: 14) {
-            if let progress, progress.shouldResume {
+            if let progress = watchProgress, progress.shouldResume {
                 ProgressView(value: progress.progressFraction).tint(.cyan)
                 Text(progress.formattedRemainingTime).font(.caption).foregroundStyle(.secondary)
             }
-            Button { play(selectedEpisode) } label: {
-                Label(playTitle, systemImage: "play.fill").font(.headline)
+            Button { findSources(for: selectedEpisode) } label: {
+                Label(playButtonTitle, systemImage: "play.fill").font(.headline)
                     .frame(maxWidth: .infinity, minHeight: 50)
                     .foregroundStyle(.black).background(.cyan, in: RoundedRectangle(cornerRadius: 14))
             }
-            .accessibilityLabel(playTitle)
+            .accessibilityLabel(playButtonTitle)
             .accessibilityIdentifier("find-streams")
-            .disabled(!loadedHistory || (isSeries && selectedEpisode?.isReleased != true))
+            .disabled(isSeries && selectedEpisode == nil)
             HStack(spacing: 24) {
                 Button { toggleWatchlist() } label: {
                     Label("My List", systemImage: isInWatchlist ? "checkmark" : "plus")
@@ -175,7 +212,7 @@ public struct MediaDetailView: View {
         LazyVStack(spacing: 10) {
             ForEach(selectedSeason?.episodes ?? []) { ep in
                 let saved = history.first { $0.episodeId == ep.id }
-                Button { play(ep) } label: {
+                Button { findSources(for: ep) } label: {
                     HStack(alignment: .top, spacing: 12) {
                         CachedArtwork(url: ep.stillURL ?? mediaItem.backdropURL, maxPixelSize: 480, fallbackIcon: "tv")
                             .frame(width: 112, height: 70)
@@ -197,7 +234,7 @@ public struct MediaDetailView: View {
                     .padding(10)
                     .background(Color.accentColor.opacity(ep.id == selectedEpisode?.id ? 0.15 : 0), in: RoundedRectangle(cornerRadius: 12))
                 }
-                .buttonStyle(.plain).disabled(!ep.isReleased)
+                .buttonStyle(.plain)
                 .accessibilityIdentifier("episode-" + ep.code)
             }
         }.padding(.horizontal, 10)
@@ -222,64 +259,83 @@ public struct MediaDetailView: View {
         }
     }
 
-    private func play(_ episode: Episode?) {
-        guard active == nil, !isSeries || episode?.isReleased == true else { return }
-        selectedEpisode = episode
-        active = WatchRequest(episode: episode, manual: false)
+    // MARK: - State & Actions
+
+    private var playButtonTitle: String {
+        if let progress = watchProgress, progress.shouldResume {
+            if let episode = selectedEpisode { return "Resume \(episode.code)" }
+            return progress.formattedRemainingTime.isEmpty ? "Resume" : "Resume (\(progress.formattedRemainingTime))"
+        }
+        return selectedEpisode.map { "Find \($0.code) Streams" } ?? "Find Streams"
     }
 
-    private func updateHistory(selectNext: Bool) async {
-        history = await persistence.loadWatchProgress().filter { $0.mediaItemId == mediaItem.id }
-        if isSeries {
-            let saved = await persistence.loadContinueWatching().first { $0.item.id == mediaItem.id }?.episode
-            let preferred = selectNext ? saved ?? selectedEpisode : selectedEpisode ?? saved
-            let watched = Set(history.filter(\.hasBeenWatched).compactMap(\.episodeId))
-            let released = episodes.filter { $0.seasonNumber > 0 && $0.isReleased }
-            selectedEpisode = episodes.first { $0.id == preferred?.id } ?? preferred
-                ?? released.first { !watched.contains($0.id) } ?? released.first ?? episodes.first
-            selectedSeason = details?.seasons.first { $0.seasonNumber == selectedEpisode?.seasonNumber }
+    private func updateProgress() async {
+        let episodeID = selectedEpisode?.id
+        let history = await persistence.loadWatchProgress().filter { $0.mediaItemId == mediaItem.id }
+        guard !Task.isCancelled, episodeID == selectedEpisode?.id else { return }
+        self.history = history
+        watchProgress = history.first { $0.episodeId == episodeID }
+        watchedEpisodes = Set(history.filter(\.hasBeenWatched).compactMap(\.episodeId))
+    }
+
+    private func findSources(for episode: Episode?) {
+        selectedEpisode = episode
+        if let episode {
+            selectedSeason = details?.seasons.first { $0.seasonNumber == episode.seasonNumber }
         }
-        loadedHistory = true
+        Task {
+            await persistence.rememberWatchContext(item: mediaItem, episodes: details?.seasons.flatMap(\.episodes) ?? [])
+            let saved = await persistence.getProgress(mediaItemId: mediaItem.id, episodeId: episode?.id)
+            guard !Task.isCancelled, selectedEpisode?.id == episode?.id,
+                  sourceRequest == nil, activePlayback == nil else { return }
+            watchProgress = saved
+            sourceRequest = SourceRequest(episode: episode, resumeSeconds: saved?.shouldResume == true ? saved?.positionSeconds : nil)
+        }
     }
 
     private func loadDetails() async {
         isInWatchlist = await persistence.isInWatchlist(id: mediaItem.id)
         isFavorite = await persistence.isFavorite(id: mediaItem.id)
-        detailsError = false
-        if !isSeries { await updateHistory(selectNext: false); startIfRequested() }
-        guard isSeries || mediaItem.type == .movie else { return }
-        do {
-            let loaded = try await metadata.details(for: mediaItem)
-            try Task.checkCancellation()
-            details = loaded
-            if isSeries { await persistence.rememberWatchContext(item: mediaItem, episodes: episodes) }
-        } catch { if Task.isCancelled { return }; detailsError = true }
-        await updateHistory(selectNext: false)
-        if isSeries && selectedEpisode == nil { detailsError = true }
-        startIfRequested()
-        if let details, !details.genres.isEmpty, active == nil {
-            similar = (try? await metadata.similar(to: mediaItem, genres: details.genres)) ?? []
+        detailsError = nil
+        if mediaItem.type == .movie || mediaItem.type == .tvShow || mediaItem.type == .anime {
+            do {
+                let loaded = try await metadata.details(for: mediaItem)
+                guard !Task.isCancelled else { return }
+                details = loaded
+                let episodes = loaded.seasons.flatMap(\.episodes)
+                await persistence.rememberWatchContext(item: mediaItem, episodes: episodes)
+                if mediaItem.type == .tvShow || mediaItem.type == .anime {
+                    let saved = await persistence.loadContinueWatching().first { $0.item.id == mediaItem.id }?.episode
+                    let preferred = selectedEpisode ?? saved
+                    selectedEpisode = episodes.first { $0.id == preferred?.id } ?? preferred
+                        ?? loaded.seasons.first(where: { $0.seasonNumber > 0 })?.episodes.first ?? episodes.first
+                    selectedSeason = loaded.seasons.first { $0.seasonNumber == selectedEpisode?.seasonNumber }
+                    if selectedEpisode == nil { detailsError = "No episode metadata was returned. Try loading details again." }
+                }
+            } catch {
+                guard !Task.isCancelled else { return }
+                detailsError = error.localizedDescription
+            }
         }
-    }
-
-    private func startIfRequested() {
-        guard !Task.isCancelled, playImmediately, !didStart, !isSeries || selectedEpisode != nil else { return }
-        didStart = true
-        play(selectedEpisode)
+        await updateProgress()
     }
 
     private func toggleWatchlist() {
         Task {
-            if isInWatchlist { await persistence.removeFromWatchlist(id: mediaItem.id) }
-            else { await persistence.addToWatchlist(mediaItem) }
-            isInWatchlist = await persistence.isInWatchlist(id: mediaItem.id)
+            if isInWatchlist {
+                await persistence.removeFromWatchlist(id: mediaItem.id)
+                isInWatchlist = false
+            } else {
+                await persistence.addToWatchlist(mediaItem)
+                isInWatchlist = true
+            }
         }
     }
 
     private func toggleFavorite() {
         Task {
             await persistence.toggleFavorite(mediaItem)
-            isFavorite = await persistence.isFavorite(id: mediaItem.id)
+            isFavorite.toggle()
         }
     }
 }
