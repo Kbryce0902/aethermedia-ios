@@ -214,4 +214,180 @@ final class RedLightProviderTests: XCTestCase {
         XCTAssertEqual(result.sources.count, 1); XCTAssertEqual(result.reports.first?.status, "partial")
         XCTAssertEqual(result.warnings.count, 1)
     }
+
+    func testOpenFilmListMatchesExactIDAndTitleWithoutSendingSearchTerms() async throws {
+        let counts = RequestCounts()
+        URLProtocolStub.configure { request in
+            counts.increment("requests")
+            XCTAssertEqual(request.url?.host, "raw.githubusercontent.com")
+            XCTAssertEqual(request.url?.path, "/webtorrent/webtorrent/master/docs/free-torrents.md")
+            XCTAssertNil(request.url?.query)
+            XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
+            var result = URLProtocolStub.Reply([:])
+            result.body = Data("""
+                - Sintel [(torrent file)](unused) [(magnet link)](magnet:?xt=urn:btih:\(self.otherHash))
+                - Big Buck Bunny [(torrent file)](unused) [(magnet link)](magnet:?xt=urn:btih:\(self.fixtureHash)&dn=Big+Buck+Bunny)
+                """.utf8)
+            return result
+        }
+        let production = client([.webtorrent])
+        let film = MediaItem(id: "tt1254207", title: "Big Buck Bunny", releaseYear: 2008)
+        let result = try await production.discover(for: film, episode: nil)
+        XCTAssertEqual(result.sources.map(\.infoHash), [fixtureHash])
+        let wrong = MediaItem(id: film.id, title: "Another Film", releaseYear: 2008)
+        let mismatch = try await production.discover(for: wrong, episode: nil)
+        XCTAssertTrue(mismatch.sources.isEmpty)
+        _ = try await production.discover(for: show, episode: episode)
+        XCTAssertEqual(counts.get("requests"), 1)
+    }
+
+    func testArchiveChecksBothLicenseAndEditionAndUsesTorrentBTIHAndExactFile() async throws {
+        let cc = "https://creativecommons.org/licenses/by/4.0/"
+        let counts = RequestCounts()
+        URLProtocolStub.configure { request in
+            XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
+            XCTAssertEqual(request.url?.host, "archive.org")
+            let path = request.url!.path
+            counts.increment(path)
+            if path == "/advancedsearch.php" {
+                let query = self.queries(request)["q"] ?? ""
+                XCTAssertTrue(query.contains("year:2020"))
+                XCTAssertTrue(query.contains("title:\"example film\""))
+                return .init(["response": ["docs": [
+                    ["identifier": "../escape", "title": "Example Film", "licenseurl": cc],
+                    ["identifier": "sequel", "title": "Example Film 2", "licenseurl": cc],
+                    ["identifier": "remake", "title": "Example Film", "licenseurl": cc],
+                    ["identifier": "film", "title": "Example Film (2020)", "licenseurl": cc]
+                ]]])
+            }
+            let id = request.url!.lastPathComponent
+            XCTAssertTrue(["remake", "film"].contains(id))
+            let metadata: [String: Any] = ["identifier": id, "mediatype": "movies", "title": "Example Film",
+                                           "date": id == "remake" ? "1990-01-01" : "2020-02-03", "licenseurl": cc]
+            let files: [[String: Any]] = [
+                ["name": "\(id)_archive.torrent", "format": "Archive BitTorrent", "btih": self.fixtureHash, "sha1": self.otherHash],
+                ["name": "Example Film trailer.mp4", "size": "5000"],
+                ["name": "Example.Film.2160p.mkv", "private": true, "size": "4000"],
+                ["name": "Example.Film.1080p.mp4", "size": "3000"],
+                ["name": "Example Film.mp4", "size": "2000"]
+            ]
+            return .init(["metadata": metadata, "files": files])
+        }
+        let result = try await client([.archive]).discover(for: movie, episode: nil)
+        XCTAssertEqual(result.sources.count, 1)
+        let stream = try XCTUnwrap(result.sources.first)
+        XCTAssertEqual(stream.infoHash, fixtureHash)
+        XCTAssertEqual(stream.resolution, .res1080p)
+        XCTAssertEqual(stream.originalFileName, "Example.Film.1080p.mp4")
+        XCTAssertEqual(stream.sizeBytes, 3000)
+        XCTAssertFalse(stream.isRealDebridCached)
+        XCTAssertEqual(counts.get("/metadata/remake"), 1)
+        XCTAssertEqual(counts.get("/metadata/film"), 1)
+    }
+
+    func testOpenFilmLicensesCannotBeSpoofedOrRemovedAfterSearch() async throws {
+        let counts = RequestCounts()
+        URLProtocolStub.configure { request in
+            counts.increment("requests")
+            let doc = ["identifier": "film", "title": "Example Film", "licenseurl": "https://creativecommons.org/publicdomain/zero/1.0/"]
+            if request.url?.path == "/advancedsearch.php" {
+                var rejected = doc
+                rejected["licenseurl"] = "https://creativecommons.org.evil.invalid/licenses/by/4.0/"
+                return .init(["response": ["docs": [rejected, doc]]])
+            }
+            var metadata = doc
+            metadata["licenseurl"] = nil
+            metadata["mediatype"] = "movies"
+            metadata["year"] = "2020"
+            return .init(["metadata": metadata, "files": [
+                ["name": "film_archive.torrent", "format": "Archive BitTorrent", "btih": self.fixtureHash],
+                ["name": "Example Film.mp4", "size": "3000"]
+            ]])
+        }
+        let result = try await client([.archive]).discover(for: movie, episode: nil)
+        XCTAssertTrue(result.sources.isEmpty)
+        XCTAssertEqual(counts.get("requests"), 2)
+    }
+
+    func testOptionalStremioEndpointIsOptInAndOnlyReturnsExactTorrentEpisodes() async throws {
+        var config = RedLightConfiguration()
+        XCTAssertFalse(config.enabled.contains(.custom))
+        config.enabled = [.custom]
+        XCTAssertThrowsError(try config.validate())
+        config.endpoints["custom"] = "https://custom.fixture.invalid/private/manifest.json"
+        try config.validate()
+        let fixed = config
+        URLProtocolStub.configure { request in
+            XCTAssertNil(request.value(forHTTPHeaderField: "Authorization"))
+            XCTAssertEqual(request.url?.path, "/private/stream/series/tt1234567:1:2.json")
+            let streams: [[String: Any]] = [
+                ["title": "Example.Show.S01E01.1080p", "infoHash": self.otherHash],
+                ["title": "Example.Show.S01E02.1080p", "url": "https://video.fixture.invalid/data.mp4"],
+                ["name": "1080p", "description": "HEVC AAC", "infoHash": self.fixtureHash, "fileIdx": 3,
+                 "behaviorHints": ["filename": "Example.Show.S01E02.mkv"]]
+            ]
+            return .init(["streams": streams])
+        }
+        let production = RedLightSourceClient(session: URLProtocolStub.session(), configuration: { fixed })
+        let result = try await production.discover(for: show, episode: episode)
+        XCTAssertEqual(result.sources.count, 1)
+        XCTAssertEqual(result.sources.first?.infoHash, fixtureHash)
+        XCTAssertEqual(result.sources.first?.fileIndex, 3)
+        XCTAssertEqual(result.sources.first?.codec, "HEVC")
+        XCTAssertEqual(result.sources.first?.resolution, .res1080p)
+    }
+
+    func testAutomaticDiscoveryEmitsBeforeSlowServiceAndSkipsDuplicateDefaultTorrentio() async throws {
+        let counts = RequestCounts()
+        let first = expectation(description: "Fast results released before search completes")
+        URLProtocolStub.configure { request in
+            counts.increment(request.url!.host!)
+            let slow = request.url?.host == URL(string: RedLightBackend.mediafusion.defaultEndpoint)?.host
+            return .init(["streams": [["title": "Example.Film.2020.1080p", "infoHash": self.fixtureHash]]],
+                         delay: slow ? 10 : 0)
+        }
+        let production = client([.comet, .mediafusion, .torrentio])
+        let item = movie
+        let task = Task {
+            try await production.discover(for: item, episode: nil, onBatch: { result in
+                if result.reports.first?.id == "comet", !result.sources.isEmpty { first.fulfill() }
+            }, skipDefaultTorrentio: true)
+        }
+        await fulfillment(of: [first], timeout: 3)
+        task.cancel()
+        do { _ = try await task.value; XCTFail("Cancelled discovery must not succeed") } catch {}
+        XCTAssertEqual(counts.get("torrentio.strem.fun"), 0)
+        var config = RedLightConfiguration()
+        config.enabled = [.torrentio]
+        config.endpoints["torrentio"] = "https://torrentio.strem.fun/private/manifest.json"
+        let fixed = config
+        let custom = RedLightSourceClient(session: URLProtocolStub.session(), configuration: { fixed })
+        _ = try await custom.discover(for: movie, episode: nil, onBatch: { _ in }, skipDefaultTorrentio: true)
+        XCTAssertEqual(counts.get("torrentio.strem.fun"), 1)
+    }
+
+    func testAutomaticCooldownIsPerServiceAndManualProbeCanRecover() async throws {
+        let counts = RequestCounts()
+        URLProtocolStub.configure { request in
+            if request.url?.host == "comet.feels.legal", counts.increment("comet") <= 2 { return .init([:], status: 503) }
+            return .init(["streams": []])
+        }
+        let production = client([.comet, .mediafusion])
+        for _ in 0..<2 { _ = try await production.discover(for: movie, episode: nil, onBatch: { _ in }) }
+        let paused = try await production.discover(for: movie, episode: nil, onBatch: { _ in })
+        XCTAssertEqual(counts.get("comet"), 2)
+        XCTAssertEqual(paused.reports.first { $0.id == "comet" }?.status, "cooldown")
+        XCTAssertEqual(paused.reports.first { $0.id == "mediafusion" }?.status, "responded")
+        _ = try await production.discover(for: movie, episode: nil)
+        let resumed = try await production.discover(for: movie, episode: nil, onBatch: { _ in })
+        XCTAssertTrue(resumed.reports.allSatisfy { $0.status == "responded" })
+        XCTAssertEqual(counts.get("comet"), 4)
+    }
+
+    func testUnicodeTitlesAndMisleadingSequelDoNotMatchByASCIIPrefix() {
+        let item = MediaItem(id: "tt1234567", title: "猫", releaseYear: 2020)
+        XCTAssertTrue(RedLightReleaseMatcher.matches("猫.2020.1080p", item: item, episode: nil, identityBound: true, allowPacks: false))
+        XCTAssertFalse(RedLightReleaseMatcher.matches("犬.2020.1080p", item: item, episode: nil, identityBound: true, allowPacks: false))
+        XCTAssertFalse(RedLightReleaseMatcher.matches("Example.Film.2.2020.1080p", item: movie, episode: nil, identityBound: true, allowPacks: false))
+    }
 }

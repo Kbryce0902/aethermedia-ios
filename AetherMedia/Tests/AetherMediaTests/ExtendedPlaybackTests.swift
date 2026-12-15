@@ -3,6 +3,24 @@ import UIKit
 @testable import AetherMedia
 
 final class ExtendedPlaybackTests: XCTestCase {
+    @MainActor func testStalledDecoderSignalsRecoveryAndPreservesPosition() async throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "controls", withExtension: "mkv"))
+        let engine = PlaybackEngine(stallTimeout: 0.25)
+        defer { engine.cleanupPlayer() }
+        // An unattached surface cannot present a frame. The watchdog must time out
+        // without persisting zero or repeatedly opening the same decoder.
+        engine.loadAndPlay(stream: PlayableStream(streamURL: url, title: "Stall", filename: "controls.mkv"),
+                           mediaItem: MediaItem(id: "stall", title: "Stall"), startAtSeconds: 11)
+        for _ in 0..<30 {
+            if engine.state.isTerminal { break }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        guard case .failed = engine.state else { return XCTFail("Watchdog did not stop the stalled decoder") }
+        XCTAssertEqual(engine.recoveryPosition, 11)
+        XCTAssertFalse(engine.refreshLink)
+        engine.cleanupPlayer()
+        XCTAssertEqual(engine.recoveryPosition, 0)
+    }
     @MainActor func testActualMatroskaAACDecodesWithVideoOutput() async throws { try await verifyPlayback(fixture:"mkv-aac") }
     @MainActor func testActualMatroskaDTSDecodesWithVideoOutput() async throws { try await verifyPlayback(fixture:"mkv-dts") }
     @MainActor private func verifyPlayback(fixture: String) async throws {

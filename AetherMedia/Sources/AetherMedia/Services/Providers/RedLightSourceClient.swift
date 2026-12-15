@@ -11,34 +11,56 @@ import FoundationXML
 public final class RedLightSourceClient: @unchecked Sendable {
     private let session: URLSession
     private let settings: @Sendable () -> RedLightConfiguration
+    private let health = BackendHealth()
     public init(session: URLSession? = nil, configuration: (@Sendable () -> RedLightConfiguration)? = nil) {
         self.session = session ?? URLSession(configuration: .ephemeral, delegate: RedLightRedirectGuard(), delegateQueue: nil)
         self.settings = configuration ?? { RedLightSettingsStore.shared.load() }
     }
 
-    public func discover(for item: MediaItem, episode: Episode?) async throws -> SourceDiscoveryResult {
+    /// Automatic playback consumes each finished service immediately. Manual browsing still
+    /// probes every selected endpoint and can clear an automatic cooldown after a repair.
+    public func discover(for item: MediaItem, episode: Episode?,
+                         onBatch: (@Sendable (SourceDiscoveryResult) -> Void)? = nil,
+                         skipDefaultTorrentio: Bool = false) async throws -> SourceDiscoveryResult {
         if item.type != .movie && episode == nil {
             throw ProviderServiceError.unavailable("Choose an episode before searching Red Light.")
         }
         let configuration = settings()
         let deadline = Date().addingTimeInterval(min(60, max(5, configuration.timeout)))
-        let backends = RedLightBackend.allCases.filter {
-            configuration.enabled.contains($0) && (!$0.animeOnly || item.type == .anime)
+        let backends = RedLightBackend.allCases.filter { backend in
+            guard configuration.enabled.contains(backend), !backend.animeOnly || item.type == .anime,
+                  !backend.openMoviesOnly || (item.type == .movie && episode == nil) else { return false }
+            if skipDefaultTorrentio, backend == .torrentio, Self.imdb(item) != nil,
+               let base = try? configuration.validatedEndpoint(for: backend),
+               base.absoluteString == backend.defaultEndpoint { return false }
+            return true
         }
         let batches = try await withThrowingTaskGroup(of: SourceDiscoveryResult.self) { group in
             for backend in backends {
                 group.addTask { [self] in
+                    try Task.checkCancellation()
+                    let instance = configuration.endpoint(for: backend).hashValue
+                    if onBatch != nil, await health.cooling(backend, instance) {
+                        return SourceDiscoveryResult(sources: [], reports: [
+                            SourceBackendReport(id: backend.id, name: backend.name, status: "cooldown",
+                                                message: "Temporarily paused after repeated connection failures.")
+                        ])
+                    }
                     do {
                         let base = try configuration.validatedEndpoint(for: backend)
                         let records = try await search(backend, base: base, item: item, episode: episode,
                                                        configuration: configuration, deadline: deadline)
+                        try Task.checkCancellation()
+                        await health.reset(backend)
                         return Self.batch(records, backend: backend, item: item, episode: episode, configuration: configuration)
                     } catch {
                         try Task.checkCancellation()
                         if let partial = error as? PartialSearch {
+                            await health.reset(backend)
                             return Self.batch(partial.records, backend: backend, item: item, episode: episode,
                                               configuration: configuration, issue: partial.message)
                         }
+                        if onBatch != nil { await health.failed(backend, instance) }
                         let message: String
                         if let error = error as? ProviderServiceError { message = error.localizedDescription }
                         else if (error as? URLError)?.code == .timedOut { message = "Source search timed out. Try a different instance in Red Light settings." }
@@ -50,14 +72,36 @@ public final class RedLightSourceClient: @unchecked Sendable {
                 }
             }
             var results: [SourceDiscoveryResult] = []
-            for try await result in group { results.append(result) }
+            for try await result in group {
+                try Task.checkCancellation()
+                onBatch?(result)
+                results.append(result)
+            }
             return results
         }
         try Task.checkCancellation()
         var warnings = batches.flatMap(\.warnings)
-        if backends.isEmpty { warnings.append("Red Light has no enabled services for this title. Open Red Light settings to enable them.") }
+        if backends.isEmpty && !skipDefaultTorrentio { warnings.append("Red Light has no enabled services for this title. Open Red Light settings to enable them.") }
         return SourceDiscoveryResult(sources: batches.flatMap(\.sources), warnings: warnings.sorted(),
                                      reports: batches.flatMap(\.reports).sorted { $0.id < $1.id })
+    }
+
+    /// In-memory, one entry per service. Changing a private endpoint bypasses its previous
+    /// cooldown without retaining the URL, and successful empty lookups are healthy.
+    private actor BackendHealth {
+        private var failures: [RedLightBackend: (instance: Int, count: Int, last: ContinuousClock.Instant)] = [:]
+        func cooling(_ backend: RedLightBackend, _ instance: Int) -> Bool {
+            guard let prior = failures[backend], prior.instance == instance else { return false }
+            return prior.count >= 2 && prior.last.duration(to: .now) < .seconds(60)
+        }
+        func failed(_ backend: RedLightBackend, _ instance: Int) {
+            var count = 1
+            if let prior = failures[backend], prior.instance == instance, prior.last.duration(to: .now) < .seconds(120) {
+                count = min(prior.count + 1, 2)
+            }
+            failures[backend] = (instance, count, .now)
+        }
+        func reset(_ backend: RedLightBackend) { failures[backend] = nil }
     }
 
     private struct Record: Sendable {
@@ -70,6 +114,7 @@ public final class RedLightSourceClient: @unchecked Sendable {
         var filename: String?
         var imdb: String?
         var identityBound = false
+        var mediaHints = ""
     }
     private struct PartialSearch: Error {
         let records: [Record]
@@ -78,8 +123,13 @@ public final class RedLightSourceClient: @unchecked Sendable {
     private static func batch(_ records: [Record], backend: RedLightBackend, item: MediaItem, episode: Episode?,
                               configuration: RedLightConfiguration, issue: String? = nil) -> SourceDiscoveryResult {
         var seen = Set<String>()
-        let sources = records.compactMap { source($0, backend: backend, item: item, episode: episode, configuration: configuration) }
-            .filter { seen.insert($0.id).inserted }
+        var sources: [SourceStream] = []
+        for record in records {
+            if Task.isCancelled { break }
+            guard let result = source(record, backend: backend, item: item, episode: episode, configuration: configuration),
+                  seen.insert(result.id).inserted else { continue }
+            sources.append(result)
+        }
         return SourceDiscoveryResult(sources: sources, warnings: issue.map { ["Red Light · \(backend.name): \($0)"] } ?? [],
             reports: [SourceBackendReport(id: backend.id, name: backend.name, status: issue == nil ? "responded" : "partial",
                                           received: records.count, accepted: sources.count, message: issue)])
@@ -127,8 +177,8 @@ public final class RedLightSourceClient: @unchecked Sendable {
         guard remaining > 0 else { throw URLError(.timedOut) }
         var request = URLRequest(url: url)
         request.timeoutInterval = min(20, remaining)
-        request.setValue("application/json, application/rss+xml, application/xml", forHTTPHeaderField: "Accept")
-        request.setValue("AetherMedia/0.3.6", forHTTPHeaderField: "User-Agent")
+        request.setValue(url.pathExtension == "md" ? "text/plain, text/markdown" : "application/json, application/rss+xml, application/xml", forHTTPHeaderField: "Accept")
+        request.setValue("AetherMedia/0.4.0", forHTTPHeaderField: "User-Agent")
         if let basic { request.setValue("Basic \(basic)", forHTTPHeaderField: "Authorization") }
         let (data, response) = try await session.data(for: request)
         try Task.checkCancellation()
@@ -150,7 +200,11 @@ public final class RedLightSourceClient: @unchecked Sendable {
     private func search(_ backend: RedLightBackend, base: URL, item: MediaItem, episode: Episode?,
                         configuration: RedLightConfiguration, deadline: Date) async throws -> [Record] {
         switch backend {
-        case .comet, .mediafusion, .torrentio:
+        case .archive:
+            return try await archiveRecords(base: base, item: item, deadline: deadline)
+        case .webtorrent:
+            return try await webTorrentRecords(base: base, item: item, deadline: deadline)
+        case .comet, .mediafusion, .torrentio, .custom:
             guard let id = Self.mediaID(item) else { return [] }
             let videoID = episode.map { "\(id):\($0.seasonNumber):\($0.episodeNumber)" } ?? id
             let url = try endpoint(base, path: "stream/\(episode == nil ? "movie" : "series")/\(videoID).json")
@@ -245,6 +299,108 @@ public final class RedLightSourceClient: @unchecked Sendable {
         }
     }
 
+    /// Fetch WebTorrent's own published list, not a bundled set of magnets.
+    /// This catalog has no IMDb field. Only query for its four known Blender open films.
+    private func webTorrentRecords(base: URL, item: MediaItem, deadline: Date) async throws -> [Record] {
+        let films: [String: (title: String, year: Int)] = [
+            "tt1254207": ("Big Buck Bunny", 2008), "tt4957236": ("Cosmos Laundromat", 2015),
+            "tt1727587": ("Sintel", 2010), "tt2285752": ("Tears of Steel", 2012)
+        ]
+        guard let id = Self.imdb(item), let film = films[id],
+              item.releaseYear == nil || item.releaseYear == film.year,
+              film.title.caseInsensitiveCompare(item.title) == .orderedSame else { return [] }
+        let body = try await data(endpoint(base, path: "free-torrents.md"), deadline: deadline)
+        let prefix = "- \(film.title) ["
+        guard let document = String(data: body, encoding: .utf8),
+              let line = document.split(whereSeparator: \.isNewline).first(where: { $0.hasPrefix(prefix) }),
+              let start = line.range(of: "(magnet:?")?.lowerBound,
+              let end = line[start...].firstIndex(of: ")"),
+              let hash = Self.hash(String(line[line.index(after: start)..<end])) else {
+            throw ProviderServiceError.unavailable("The open movie list did not include the requested release.")
+        }
+        return [Record(name: "\(film.title) \(film.year)", hash: hash, imdb: id)]
+    }
+
+    /// Internet Archive advanced search narrows down candidates. Verify the public license,
+    /// edition and file details again in each MDAPI record before trusting its torrent entry.
+    private func archiveRecords(base: URL, item: MediaItem, deadline: Date) async throws -> [Record] {
+        guard let year = item.releaseYear, (1880...2100).contains(year) else { return [] }
+        let title = RedLightReleaseMatcher.normalized(item.title)
+        guard !title.isEmpty, title.count <= 200 else { return [] }
+        let query = "mediatype:movies AND title:\"\(title)\" AND year:\(year) AND format:\"Archive BitTorrent\" AND licenseurl:* AND NOT access-restricted-item:true"
+        let url = try endpoint(base, path: "advancedsearch.php", query: [
+            .init(name: "q", value: query), .init(name: "output", value: "json"),
+            .init(name: "sort[]", value: "downloads desc"), .init(name: "rows", value: "8"),
+            .init(name: "fl[]", value: "identifier"), .init(name: "fl[]", value: "title"),
+            .init(name: "fl[]", value: "licenseurl")
+        ])
+        guard let response = try await json(url, deadline: deadline) as? [String: Any],
+              let page = response["response"] as? [String: Any], let docs = page["docs"] as? [[String: Any]] else {
+            throw ProviderServiceError.unavailable("Internet Archive returned an invalid search response.")
+        }
+        func matchesTitle(_ metadata: [String: Any]) -> Bool {
+            guard let candidate = metadata["title"] as? String, let license = metadata["licenseurl"] as? String,
+                  let licenseURL = URL(string: license),
+                  ["http", "https"].contains(licenseURL.scheme?.lowercased() ?? ""),
+                  ["creativecommons.org", "www.creativecommons.org"].contains(licenseURL.host?.lowercased() ?? ""),
+                  licenseURL.path.range(of: #"^/(?:licenses/by(?:-nc)?(?:-nd|-sa)?|publicdomain/(?:zero|mark))/[1-4]\.[0-9]/?$"#,
+                                        options: .regularExpression) != nil else { return false }
+            let normalized = RedLightReleaseMatcher.normalized(candidate)
+            return normalized == title || normalized == "\(title) \(year)"
+        }
+        let identifiers = docs.prefix(8).filter(matchesTitle).compactMap { $0["identifier"] as? String }
+            .filter { $0.range(of: #"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"#, options: .regularExpression) != nil }
+        // Limit follow-up traffic. Never navigate to a URL supplied by the search response.
+        var results: [Record] = []
+        var failed = false
+        for id in identifiers.prefix(2) {
+            do {
+                let details = try await json(endpoint(base, path: "metadata/\(id)"), deadline: deadline)
+                guard let root = details as? [String: Any], let meta = root["metadata"] as? [String: Any],
+                      meta["identifier"] as? String == id, meta["mediatype"] as? String == "movies",
+                      !Self.restricted(meta["access-restricted-item"]), !Self.restricted(root["is_dark"]),
+                      matchesTitle(meta), Self.archiveYear(meta) == year, let files = root["files"] as? [[String: Any]],
+                      let torrent = files.first(where: { $0["format"] as? String == "Archive BitTorrent" && $0["name"] as? String == "\(id)_archive.torrent" }),
+                      !Self.restricted(torrent["private"]), let hash = Self.hash(torrent["btih"]) else { continue }
+
+                let videos = files.compactMap { file -> Record? in
+                    guard !Self.restricted(file["private"]), let name = file["name"] as? String, !name.contains("/"),
+                          FormatSupportEvaluator.videoExtensions.contains((name as NSString).pathExtension.lowercased()),
+                          let bytes = Self.integer(file["size"]), bytes > 0 else { return nil }
+                    let stem = RedLightReleaseMatcher.normalized((name as NSString).deletingPathExtension)
+                    let compact = stem.replacingOccurrences(of: " ", with: "")
+                    let expected = title.replacingOccurrences(of: " ", with: "")
+                    guard compact.hasPrefix(expected) else { return nil }
+                    let suffix = String(compact.dropFirst(expected.count))
+                    guard suffix.isEmpty || suffix.range(of: "^(?:\(year))?(?:2160p|1080p|720p|480p|4k|hd)?(?:h264|x264|h265|x265|hevc)?$",
+                                                         options: .regularExpression) != nil else { return nil }
+                    return Record(name: "\(item.title) \(year)", hash: hash, size: bytes, filename: name)
+                }
+                if let video = videos.max(by: { ($0.size ?? 0) < ($1.size ?? 0) }) { results.append(video) }
+            } catch {
+                try Task.checkCancellation()
+                failed = true
+            }
+        }
+        if failed {
+            let message = "Some Internet Archive film records could not be read."
+            if results.isEmpty { throw ProviderServiceError.unavailable(message) }
+            throw PartialSearch(records: results, message: message)
+        }
+        return results
+    }
+
+    private static func archiveYear(_ metadata: [String: Any]) -> Int? {
+        if let year = integer(metadata["year"]) { return Int(exactly: year) }
+        guard let date = metadata["date"] as? String else { return nil }
+        return Int(date.prefix(4))
+    }
+    private static func restricted(_ value: Any?) -> Bool {
+        if let flag = value as? NSNumber { return flag.boolValue }
+        if let flag = value as? String { return !["0", "false", "no"].contains(flag.lowercased()) }
+        return value != nil
+    }
+
     private static func indexRecord(_ raw: [String: Any], name: String, bound: Bool) -> Record {
         let rawID = (raw["imdb"] as? String) ?? (raw["imdb_id"] as? String) ?? (raw["imdb_id"] as? NSNumber)?.stringValue
         let id = rawID.map { $0.hasPrefix("tt") ? $0 : "tt" + $0 }
@@ -265,7 +421,8 @@ public final class RedLightSourceClient: @unchecked Sendable {
         guard hash != nil else { return nil }
         return Record(name: name, hash: hash, size: integer(hints["videoSize"]) ?? size(text),
                       seeds: seedCount(text), index: integer(raw["fileIdx"] ?? hints["fileIdx"]).flatMap { $0 >= 0 && $0 < Int64(Int.max) ? Int($0) : nil },
-                      filename: filename, identityBound: true)
+                      filename: filename, identityBound: true,
+                      mediaHints: String((raw["name"] as? String ?? "").prefix(128)) + " " + String(text.prefix(512)))
     }
     private static func seedCount(_ text: String) -> Int? {
         guard let range = text.range(of: "(?i)(?:👤|seeders?)\\s*:?\\s*[0-9]+", options: .regularExpression) else { return nil }
@@ -299,20 +456,28 @@ public final class RedLightSourceClient: @unchecked Sendable {
                 allowPacks: configuration.includeSeasonPacks) else { return nil }
         let isPack = episode.map { !EpisodeReleaseMatcher.hasExactEpisode(record.name, episode: $0) } ?? false
         guard !isPack || record.hash != nil else { return nil }
+        let titleResolution = VideoResolution.parse(from: record.name)
+        let hints = record.mediaHints + " " + (record.filename ?? "")
+        let description = record.name + " " + hints
         return SourceStream(id: "native.redlight:\(backend.id):\(record.hash ?? record.url!.absoluteString):\(record.index ?? -1)",
-                            title: record.name, providerName: "Red Light · \(backend.name)", sizeBytes: record.size, seeds: record.seeds,
+                            title: record.name, providerName: "Red Light · \(backend.name)",
+                            resolution: titleResolution == .unknown ? VideoResolution.parse(from: hints) : titleResolution,
+                            quality: ReleaseQuality.parse(from: description),
+                            codec: SourceStream.detectCodec(from: description), audioCodec: SourceStream.detectAudio(from: description),
+                            sizeBytes: record.size, seeds: record.seeds,
                             magnetURL: record.hash.map { "magnet:?xt=urn:btih:\($0)" }, infoHash: record.hash,
                             fileIndex: isPack ? nil : record.index, originalFileName: isPack ? nil : record.filename,
                             providerId: "native.redlight", directURL: record.url,
-                            targetSeason: episode?.seasonNumber, targetEpisode: episode?.episodeNumber)
+                            targetSeason: episode?.seasonNumber, targetEpisode: episode?.episodeNumber,
+                            mediaHints: record.mediaHints.isEmpty ? nil : record.mediaHints)
     }
 }
 
 /// Search endpoint identity permits yearless TV releases; explicit contradictory years/IMDb never do.
 public enum RedLightReleaseMatcher {
-    private static func normalized(_ value: String) -> String {
+    fileprivate static func normalized(_ value: String) -> String {
         value.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
-            .replacingOccurrences(of: "[^a-z0-9]+", with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
+            .replacingOccurrences(of: #"[^\p{L}\p{N}]+"#, with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
     }
     public static func matches(_ release: String, item: MediaItem, episode: Episode?, sourceImdb: String? = nil,
                                identityBound: Bool, allowPacks: Bool) -> Bool {
@@ -330,8 +495,13 @@ public enum RedLightReleaseMatcher {
         }
         if let edition, let year = item.releaseYear, edition != year { return false }
         let bound = identityBound || (sourceImdb != nil && sourceImdb == (item.imdbId ?? item.id))
+        // A dimension like 1920x1080 is not an episode such as 2x10.
+        let episodePattern = #"(?i)(?:^|[^a-z0-9])(?:s[0-9]{1,2}e[0-9]{1,3}|[0-9]{1,2}x[0-9]{1,3})(?![0-9])"#
         if episode == nil {
-            guard release.range(of: "(?i)(?:s[0-9]{1,2}e[0-9]|[0-9]{1,2}x[0-9])", options: .regularExpression) == nil else { return false }
+            // An IMDb-scoped lookup can still return sequels. A numeric installment
+            // immediately after the full title belongs to another movie.
+            if let first = tokens.first, let part = Int(first), (1...99).contains(part) { return false }
+            guard release.range(of: episodePattern, options: .regularExpression) == nil else { return false }
             return bound || item.releaseYear == nil || edition == item.releaseYear
         }
         guard let episode else { return false }
@@ -341,7 +511,7 @@ public enum RedLightReleaseMatcher {
         guard allowPacks else { return false }
         let season = episode.seasonNumber
         // Never interpret a wrong single episode as a season pack.
-        if release.range(of: "(?i)s[0-9]{1,2}e[0-9]{1,3}|[0-9]{1,2}x[0-9]{1,3}", options: .regularExpression) != nil { return false }
+        if release.range(of: episodePattern, options: .regularExpression) != nil { return false }
         let seasonPattern = "(?i)(?:^|[^a-z0-9])(?:s0*\(season)|season[ ._-]*0*\(season))(?![0-9a-z])"
         return release.range(of: seasonPattern, options: .regularExpression) != nil
     }

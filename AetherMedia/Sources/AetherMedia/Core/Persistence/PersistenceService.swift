@@ -14,6 +14,7 @@ public protocol PersistenceServiceProtocol: Sendable {
     func isFavorite(id: String) async -> Bool
     
     func loadWatchProgress() async -> [UserWatchProgress]
+    func watchedItems() async -> [MediaItem]
     func saveProgress(_ progress: UserWatchProgress) async
     func getProgress(mediaItemId: String, episodeId: String?) async -> UserWatchProgress?
     func clearProgress(id: String) async
@@ -204,6 +205,19 @@ public actor PersistenceService: PersistenceServiceProtocol {
 
     public func loadContinueWatching() -> [ContinueWatchingEntry] {
         ContinueWatching.entries(progress: loadWatchProgress(), contexts: loadWatchContexts())
+    }
+
+    /// One completed title per series or film, in most-recent viewing order.
+    /// Old progress remains usable even without context, genres or artwork.
+    public func watchedItems() -> [MediaItem] {
+        let contexts = loadWatchContexts()
+        var seen = Set<String>()
+        return loadWatchProgress().compactMap { record in
+            guard record.hasBeenWatched, seen.insert(record.mediaItemId).inserted else { return nil }
+            if let context = contexts[record.mediaItemId] { return context.item }
+            return MediaItem(id: record.mediaItemId, title: record.mediaTitle,
+                             posterURL: record.posterURL, backdropURL: record.backdropURL, type: record.mediaType)
+        }
     }
 
     private func loadWatchContexts() -> [String: WatchContext] {

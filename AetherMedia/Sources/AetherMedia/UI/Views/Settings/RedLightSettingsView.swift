@@ -12,7 +12,7 @@ struct RedLightSettingsView: View {
     var body: some View {
         Form {
             Section {
-                Text("Search the native torrent services available in Red Light. Results resolve through your existing Real-Debrid connection. Enable the services you use and choose a working instance for each.")
+                Text("Choose which services can search for a title when you press Play. Aether keeps your Real-Debrid credentials separate from searches.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             Section("Source services") {
@@ -22,10 +22,21 @@ struct RedLightSettingsView: View {
                             if $0 { configuration.enabled.insert(backend) } else { configuration.enabled.remove(backend) }
                             saved = false
                         }))
-                        TextField("HTTPS instance or manifest URL", text: Binding(
-                            get: { configuration.endpoint(for: backend) },
-                            set: { configuration.endpoints[backend.id] = $0; saved = false }))
-                            .keyboardType(.URL).privacySensitive()
+                        if backend.openMoviesOnly {
+                            Text(backend == .archive
+                                 ? "Checks Internet Archive film metadata for Creative Commons or public domain releases."
+                                 : "Searches WebTorrent’s open film list for Big Buck Bunny, Sintel, Tears of Steel and Cosmos Laundromat.")
+                                .font(.caption).foregroundStyle(.secondary)
+                        } else {
+                            TextField("HTTPS instance or manifest URL", text: Binding(
+                                get: { configuration.endpoint(for: backend) },
+                                set: { configuration.endpoints[backend.id] = $0; saved = false }))
+                                .keyboardType(.URL).privacySensitive()
+                        }
+                        if backend == .custom {
+                            Text("Use a trusted HTTPS add-on that offers authorized movie or episode torrents. Aether requests streams by title ID. Direct links and add-on scripts are ignored.")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
                         if backend.animeOnly { Text("Used for anime titles.").font(.caption).foregroundStyle(.secondary) }
                         if backend == .aiostreams {
                             TextField("Search API username", text: $configuration.aioUsername).privacySensitive()
@@ -56,12 +67,9 @@ struct RedLightSettingsView: View {
                 Button("Restore Defaults") { configuration = RedLightConfiguration(); saved = false }
                 if let error { Text(error).foregroundStyle(.orange).font(.footnote) }
             }
-            Section("Compatibility") {
-                Text("This is the native iPhone source workflow. Kodi skins, Python ZIP add-ons, Coco/Gears external packs, Trakt menus, Easynews and NZB accounts are not executed by this app.")
-                    .font(.footnote).foregroundStyle(.secondary)
-            }
         }
         .textInputAutocapitalization(.never).autocorrectionDisabled()
+        .onChange(of: configuration) { _, _ in saved = false; error = nil }
         .navigationTitle("Red Light Settings")
     }
 }

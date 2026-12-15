@@ -1,8 +1,9 @@
 import Foundation
 
-/// HTTP services exposed by Red Light 2.9.1's native scraper modules.
+/// Red Light 2.9.1 services and Aether's additional open-film and compatible add-on adapters.
 public enum RedLightBackend: String, Codable, CaseIterable, Identifiable, Sendable {
     case comet, mediafusion, zilean, torz, torrentio, piratebay, torrentdownloads, animetosho, nyaa, aiostreams
+    case archive, webtorrent, custom
     public var id: String { rawValue }
     public var name: String {
         switch self {
@@ -16,6 +17,9 @@ public enum RedLightBackend: String, Codable, CaseIterable, Identifiable, Sendab
         case .animetosho: return "AnimeTosho"
         case .nyaa: return "Nyaa"
         case .aiostreams: return "AIOStreams"
+        case .archive: return "Internet Archive"
+        case .webtorrent: return "WebTorrent · Open Movies"
+        case .custom: return "Custom Stremio add-on"
         }
     }
     public var defaultEndpoint: String {
@@ -30,13 +34,18 @@ public enum RedLightBackend: String, Codable, CaseIterable, Identifiable, Sendab
         case .animetosho: return "https://feed.animetosho.org"
         case .nyaa: return "https://nyaa.si"
         case .aiostreams: return "https://aiostreams.stremio.ru"
+        case .archive: return "https://archive.org"
+        case .webtorrent: return "https://raw.githubusercontent.com/webtorrent/webtorrent/master/docs"
+        case .custom: return ""
         }
     }
     public var animeOnly: Bool { self == .nyaa || self == .animetosho }
+    public var openMoviesOnly: Bool { self == .archive || self == .webtorrent }
 }
 
-public struct RedLightConfiguration: Codable, Sendable {
-    public var enabled: Set<RedLightBackend> = Set(RedLightBackend.allCases.filter { $0 != .aiostreams })
+public struct RedLightConfiguration: Codable, Sendable, Equatable {
+    // Existing saved service choices decode verbatim. No silent opt-in to new search hosts.
+    public var enabled: Set<RedLightBackend> = Set(RedLightBackend.allCases.filter { $0 != .aiostreams && $0 != .custom })
     public var endpoints: [String: String] = [:]
     public var includeSeasonPacks = true
     public var aioUsername = ""
@@ -44,6 +53,7 @@ public struct RedLightConfiguration: Codable, Sendable {
     public var timeout: Double = 20
     public init() {}
     public func endpoint(for backend: RedLightBackend) -> String {
+        if backend.openMoviesOnly { return backend.defaultEndpoint }
         let saved = endpoints[backend.rawValue]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return saved.isEmpty ? backend.defaultEndpoint : saved
     }

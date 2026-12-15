@@ -170,3 +170,28 @@ final class PersistenceTests: XCTestCase {
         XCTAssertEqual(history.first, "Query 25", "Most recent query should be first")
     }
 }
+
+extension PersistenceTests {
+    func testWatchedItemsJoinLegacyHistoryAndSavedGenresOncePerTitle() async throws {
+        let legacy = """
+        [{"mediaItemId":"tt400","mediaTitle":"Old Film","mediaType":"Movie",
+          "positionSeconds":99,"durationSeconds":100,"lastWatchedDate":0,"isCompleted":true}]
+        """
+        try Data(legacy.utf8).write(to: tempURL.appendingPathComponent("watch_progress.json"))
+        let show = MediaItem(id: "tt5500", title: "Fixture", type: .tvShow, genres: ["Mystery"])
+        let ep1 = Episode(id: "one", seasonNumber: 1, episodeNumber: 1, title: "One")
+        let ep2 = Episode(id: "two", seasonNumber: 1, episodeNumber: 2, title: "Two")
+        await persistence.rememberWatchContext(item: show, episodes: [ep1, ep2])
+        await persistence.saveProgress(record(for: show, episode: ep1, at: 1, completed: true))
+        await persistence.saveProgress(record(for: show, episode: ep2, at: 2, completed: true))
+        let reopened = PersistenceService(customStorageDirectory: tempURL)
+        let watched = await reopened.watchedItems()
+        XCTAssertEqual(watched.map(\.id), ["tt5500", "tt400"])
+        XCTAssertEqual(watched.first?.genres, ["Mystery"])
+        XCTAssertEqual(watched.last?.title, "Old Film")
+        await reopened.clearProgress(id: "tt5500_one")
+        await reopened.clearProgress(id: "tt5500_two")
+        let remaining = await reopened.watchedItems()
+        XCTAssertEqual(remaining.map(\.id), ["tt400"])
+    }
+}

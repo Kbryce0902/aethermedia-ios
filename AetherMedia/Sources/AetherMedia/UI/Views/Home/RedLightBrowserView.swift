@@ -23,8 +23,8 @@ struct RedLightBrowserView: View {
     var body: some View {
         List {
             Section {
-                NavigationLink("Source Services & AIOStreams", destination: RedLightSettingsView())
-                Text("Browse a title, choose an episode, then search Red Light's enabled services. Catalogue and artwork are supplied by Cinemeta.")
+                NavigationLink("Red Light Settings", destination: RedLightSettingsView())
+                Text("Play movies and shows using Red Light only.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             if loading { ProgressView("Loading…") }
@@ -53,8 +53,7 @@ struct RedLightBrowserView: View {
             ForEach(items) { item in
                 Button { selected = item } label: {
                     HStack(spacing: 12) {
-                        AsyncImage(url: item.posterURL) { image in image.resizable().scaledToFill() }
-                        placeholder: { Color.secondary.opacity(0.2) }
+                        CachedArtwork(url: item.posterURL, maxPixelSize: 240, fallbackIcon: item.type.iconName)
                             .frame(width: 45, height: 65).clipped().clipShape(RoundedRectangle(cornerRadius: 5))
                         VStack(alignment: .leading) {
                             Text(item.title).foregroundStyle(.primary)
@@ -76,9 +75,15 @@ struct RedLightBrowserView: View {
                 let pair = try await (m, s)
                 try Task.checkCancellation(); movies = pair.0; shows = pair.1
             } else {
+                guard !search.lowercased().hasPrefix("magnet:"), !search.contains("://"),
+                      SourceStream.normalizedMagnet(search) == nil else {
+                    results = []
+                    error = "Enter a movie or TV show title."
+                    return
+                }
                 let items = try await metadata.search(query: search)
                 try Task.checkCancellation(); results = items
             }
-        } catch { if !Task.isCancelled { self.error = error.localizedDescription } }
+        } catch { if !Task.isCancelled { self.error = "Red Light couldn’t load titles. Check your connection." } }
     }
 }

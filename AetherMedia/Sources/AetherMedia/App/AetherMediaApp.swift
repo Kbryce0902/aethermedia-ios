@@ -3,12 +3,18 @@ import SwiftUI
 @main
 @MainActor
 public struct AetherMediaApp: App {
-    public init() {}
+    @UIApplicationDelegateAdaptor(PlayerOrientationDelegate.self) private var playerOrientationDelegate
+    @AppStorage("appearance") private var appearance = "dark"
+
+    public init() {
+        UserDefaults.standard.register(defaults: ["autoplayNext": true])
+        _ = NetworkConditions.shared
+    }
 
     public var body: some Scene {
         WindowGroup {
             root
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(appearance == "system" ? nil : (appearance == "light" ? .light : .dark))
         }
     }
 

@@ -1,32 +1,29 @@
 import SwiftUI
 
-/// Main container displaying the four primary tabs with the floating glass tab bar
 @MainActor
 public struct MainTabView: View {
-    @State private var selectedTab: AetherTab = .home
-    
-    public init() {}
-    
-    public var body: some View {
-        VStack(spacing: 0) {
-            Group {
-                switch selectedTab {
-                case .home:
-                    HomeView()
-                case .search:
-                    SearchView()
-                case .library:
-                    LibraryView()
-                case .settings:
-                    SettingsView()
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            
+    @State private var selected: AetherTab = .home
 
+    public init() {}
+
+    public var body: some View {
+        TabView(selection: $selected) {
+            HomeView()
+                .tabItem { Label("Home", systemImage: "house.fill") }
+                .tag(AetherTab.home)
+            HomeView(section: .movie)
+                .tabItem { Label("Movies", systemImage: "film.fill") }
+                .tag(AetherTab.movies)
+            HomeView(section: .tvShow)
+                .tabItem { Label("TV Shows", systemImage: "tv.fill") }
+                .tag(AetherTab.shows)
+            SearchView()
+                .tabItem { Label("Search", systemImage: "magnifyingglass") }
+                .tag(AetherTab.search)
+            LibraryView()
+                .tabItem { Label("My Library", systemImage: "rectangle.stack.fill") }
+                .tag(AetherTab.library)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            AetherTabBar(selectedTab: $selectedTab)
-        }
+        .sensoryFeedback(.selection, trigger: selected)
     }
 }

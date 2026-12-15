@@ -303,7 +303,7 @@ public final class RealDebridClient: RealDebridClientProtocol, @unchecked Sendab
         }
         if response.statusCode == 429 {
             let delay = retryDelay(response)
-            guard rateAttempts < 2, delay <= 30 else { throw RealDebridError.rateLimited(retryAfter: delay) }
+            guard !AutomaticLookup.isAutomatic, rateAttempts < 2, delay <= 30 else { throw RealDebridError.rateLimited(retryAfter: delay) }
             try await Task.sleep(nanoseconds: UInt64(delay) * 1_000_000_000)
             return try await authorizedRequest(path: path, query: query, method: method, body: body,
                                                emptyCollectionOnNoContent: emptyCollectionOnNoContent,
@@ -423,13 +423,26 @@ public final class RealDebridClient: RealDebridClientProtocol, @unchecked Sendab
         guard locked({ authGeneration == generation }) else { throw CancellationError() }
     }
 
+    func inventoryForPlayback() async throws -> CloudInventory {
+        let generation = locked { authGeneration }
+        let page = try await getTorrentPage(offset: 0, limit: 2500)
+        try requireAccount(generation)
+        return CloudInventory(generation: generation, page: page, date: Date())
+    }
+
     private func reusableTorrent(hash: String, fileIndex: Int?, fileName: String?, season: Int?, episode: Int?, generation: Int) async throws -> RDTorrentInfo? {
         var pending: RDTorrentInfo?
-        let pageSize = 100
+        let pageSize = AutomaticLookup.isAutomatic ? 2500 : 100
         // Match by the actual v1 hash, never by movie/episode display titles.
-        for page in 0..<25 {
+        for page in 0..<(2500 / pageSize) {
             try requireAccount(generation)
-            let cloudPage = try await getTorrentPage(offset: page * pageSize, limit: pageSize)
+            let cloudPage: RealDebridCloudPage
+            if let snapshot = AutomaticLookup.inventory, snapshot.generation == generation, page == 0,
+               Date().timeIntervalSince(snapshot.date) < 10 {
+                cloudPage = snapshot.page
+            } else {
+                cloudPage = try await getTorrentPage(offset: page * pageSize, limit: pageSize)
+            }
             let torrents = cloudPage.items
             for torrent in torrents where SourceStream.extractHash(from: torrent.hash) == hash {
                 try requireAccount(generation)

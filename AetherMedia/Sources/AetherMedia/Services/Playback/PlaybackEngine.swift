@@ -13,6 +13,53 @@ public enum PlaybackState: Sendable, Equatable {
     }
 }
 
+enum PlaybackSkip: Equatable {
+    case intro(Double)
+    case credits
+
+    static func action(episode: Episode?, position: Double, duration: Double) -> Self? {
+        guard let episode, duration.isFinite, duration > 0, position.isFinite,
+              position >= 0, position < duration else { return nil }
+        if let start = episode.creditsStartSeconds, start > 0, position >= start {
+            return .credits
+        }
+        if let end = episode.introEndSeconds, end > position, end < duration,
+           end < (episode.creditsStartSeconds ?? duration) {
+            return .intro(end)
+        }
+        return nil
+    }
+}
+
+struct PlaybackPreferences {
+    let engine: String
+    let audio: String
+    let subtitles: String?
+
+    init(defaults: UserDefaults = .standard) {
+        engine = defaults.string(forKey: "playbackEngine") ?? "auto"
+        audio = defaults.string(forKey: "audioLanguage") ?? ""
+        let language = defaults.string(forKey: "subtitleLanguage") ?? ""
+        subtitles = defaults.bool(forKey: "autoSubtitles")
+            ? (language.isEmpty ? Locale.preferredLanguages.first : language) : nil
+    }
+
+    // MKV uses ISO-639-2 as well as BCP-47. Also handle tracks with only a visible name.
+    static func matches(_ preference: String, language: String?, name: String) -> Bool {
+        guard !preference.isEmpty else { return false }
+        let code = Locale.Language(identifier: preference).languageCode
+        guard let code else { return false }
+        if let language, !language.isEmpty,
+           Locale.Language(identifier: language).languageCode == code { return true }
+        let tokens = name.lowercased().components(separatedBy: CharacterSet.letters.inverted)
+        for locale in [Locale.current, Locale(identifier: "en"), Locale(identifier: preference)] {
+            if let title = locale.localizedString(forLanguageCode: code.identifier),
+               tokens.contains(title.lowercased()) { return true }
+        }
+        return tokens.contains(code.identifier.lowercased())
+    }
+}
+
 /// The player and its callbacks are confined to the main actor. Disk writes are ordered across player changes.
 @MainActor
 public final class PlaybackEngine: NSObject, ObservableObject {
@@ -26,6 +73,14 @@ public final class PlaybackEngine: NSObject, ObservableObject {
     public private(set) var currentEpisode: Episode?
     public var onStateChange: ((PlaybackState) -> Void)?
     public var onTimeUpdate: ((Double, Double) -> Void)?
+
+    @Published private(set) var skipAction: PlaybackSkip?
+    private(set) var refreshLink = false
+    private var initialPosition: Double = 0
+    private var nativeAudioOnlySince: Date?
+    private var preferenceTask: Task<Void, Never>?
+    private let preferences: PlaybackPreferences
+    var recoveryPosition: Double { sample?.position ?? initialPosition }
 
     private let persistence: PersistenceServiceProtocol
     private let stallTimeout: TimeInterval
@@ -45,9 +100,10 @@ public final class PlaybackEngine: NSObject, ObservableObject {
     private var wasPlayingBeforeInterruption = false
     private var backgroundWrite: UIBackgroundTaskIdentifier = .invalid
 
-    public init(persistence: PersistenceServiceProtocol = PersistenceService.shared, stallTimeout: TimeInterval = 22) {
+    public init(persistence: PersistenceServiceProtocol = PersistenceService.shared, stallTimeout: TimeInterval = 14, defaults: UserDefaults = .standard) {
         self.persistence = persistence
         self.stallTimeout = stallTimeout
+        self.preferences = PlaybackPreferences(defaults: defaults)
         super.init()
         setupNotifications()
     }
@@ -95,7 +151,10 @@ public final class PlaybackEngine: NSObject, ObservableObject {
 
     public func loadAndPlay(stream: PlayableStream, mediaItem: MediaItem, episode: Episode? = nil, startAtSeconds: Double? = nil) {
         cleanupPlayer()
+        let resume = startAtSeconds.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
+        initialPosition = resume ?? 0
         guard !stream.isExpired else {
+            refreshLink = true
             setState(.failed("This stream link expired."))
             return
         }
@@ -110,8 +169,8 @@ public final class PlaybackEngine: NSObject, ObservableObject {
         currentEpisode = episode
         setState(.loading)
         activateAudioSession()
-        let resume = startAtSeconds.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
-        if assessment.recommendedPlayer == .vlcKit {
+        if preferences.engine == "extended" ||
+            (preferences.engine != "native" && assessment.recommendedPlayer == .vlcKit) {
             startExtendedPlayer(stream: stream, resumeSeconds: resume)
         } else {
             startNativePlayer(stream: stream, resumeSeconds: resume)
@@ -124,7 +183,22 @@ public final class PlaybackEngine: NSObject, ObservableObject {
         wantsNativePlayback = true
         let item = AVPlayerItem(url: stream.streamURL)
         let native = AVPlayer(playerItem: item)
+        native.allowsExternalPlayback = true
         native.automaticallyWaitsToMinimizeStalling = true
+        if !preferences.audio.isEmpty {
+            native.setMediaSelectionCriteria(AVPlayerMediaSelectionCriteria(
+                preferredLanguages: [preferences.audio], preferredMediaCharacteristics: nil), forMediaCharacteristic: .audible)
+        }
+        if let preferred = preferences.subtitles {
+            preferenceTask = Task { [weak item] in
+                guard let item, let group = try? await item.asset.loadMediaSelectionGroup(for: .legible),
+                      !Task.isCancelled else { return }
+                let choice = group.options.first {
+                    PlaybackPreferences.matches(preferred, language: $0.extendedLanguageTag ?? $0.locale?.identifier, name: $0.displayName)
+                }
+                if let choice { item.select(choice, in: group) }
+            }
+        }
         player = native
 
         item.publisher(for: \.status).receive(on: DispatchQueue.main).sink { [weak self, weak item] status in
@@ -169,6 +243,12 @@ public final class PlaybackEngine: NSObject, ObservableObject {
             }
         }
         timeObservation = PlaybackTimeObservation(player: native, token: token)
+        observeNativeItem(.AVPlayerItemNewAccessLogEntry, item: item) { engine in
+            guard let event = engine.player?.currentItem?.accessLog()?.events.last,
+                  event.numberOfBytesTransferred >= 128_000, event.transferDuration >= 0.2,
+                  event.observedBitrate.isFinite, event.observedBitrate > 0 else { return }
+            NetworkConditions.shared.observe(bitsPerSecond: event.observedBitrate)
+        }
         observeNativeItem(.AVPlayerItemTimeJumped, item: item) { $0.captureNativeProgress(force: true) }
         observeNativeItem(.AVPlayerItemDidPlayToEndTime, item: item) { $0.finishPlayback() }
         observeNativeItem(.AVPlayerItemFailedToPlayToEndTime, item: item) { $0.fallbackToVideoLAN() }
@@ -187,6 +267,12 @@ public final class PlaybackEngine: NSObject, ObservableObject {
     private func fallbackToVideoLAN() {
         guard let stream = currentStream, player != nil, !state.isTerminal else { return }
         captureNativeProgress(force: true)
+        let status = player?.currentItem?.errorLog()?.events.last?.errorStatusCode
+        refreshLink = stream.isExpired || status == 401 || status == 403 || status == 410
+        if refreshLink || status == 404 || preferences.engine == "native" {
+            failPlayback(refreshLink ? "This stream link expired." : "This source could not play on this device.")
+            return
+        }
         let position = nativeResume ?? sample?.position
         stopNativePlayer()
         startExtendedPlayer(stream: stream, resumeSeconds: position)
@@ -196,13 +282,16 @@ public final class PlaybackEngine: NSObject, ObservableObject {
     private func startExtendedPlayer(stream: PlayableStream, resumeSeconds: Double?) {
         activeEngine = .vlcKit
         setState(.loading)
-        let controller = ExtendedPlaybackController(stream: stream, resumeSeconds: resumeSeconds)
+        let controller = ExtendedPlaybackController(stream: stream, resumeSeconds: resumeSeconds, preferences: preferences)
         controller.onStateChange = { [weak self, weak controller] value in
             guard let self, let controller, self.extendedController === controller, !self.state.isTerminal else { return }
             switch value {
             case .completed:
                 self.finishPlayback()
             case .failed(let message):
+                // VLCKit does not expose the origin's HTTP status. A drop after
+                // confirmed motion can warrant one fresh URL, never a retry loop.
+                self.refreshLink = self.refreshLink || controller.currentSeconds > 0
                 self.failPlayback(message)
             default:
                 self.setState(value)
@@ -236,14 +325,26 @@ public final class PlaybackEngine: NSObject, ObservableObject {
     private func checkPlaybackActivity() {
         if state == .paused {
             lastMotionAt = .now
+            nativeAudioOnlySince = nil
             return
         }
+        // Audio may advance normally when the container has no decodable video.
+        if let player, state == .playing, !player.isExternalPlaybackActive,
+           let item = player.currentItem, item.presentationSize == .zero {
+            if let since = nativeAudioOnlySince {
+                if Date().timeIntervalSince(since) >= min(5, stallTimeout) {
+                    fallbackToVideoLAN()
+                    return
+                }
+            } else { nativeAudioOnlySince = .now }
+        } else { nativeAudioOnlySince = nil }
         guard Date().timeIntervalSince(lastMotionAt) >= stallTimeout else { return }
-        if player != nil {
+        if player != nil, sample == nil {
             fallbackToVideoLAN()
         } else if extendedController?.isRestoringPosition == true {
             failPlayback("This source did not open a seekable timeline for your saved position.")
         } else if sample != nil {
+            refreshLink = true
             failPlayback("The stream stopped delivering playable video.")
         } else {
             failPlayback("The stream did not start in time. The link may be unavailable or its video could not be decoded.")
@@ -293,6 +394,10 @@ public final class PlaybackEngine: NSObject, ObservableObject {
     private func seekNative(to seconds: Double, restoring: Bool) {
         guard let player, player.currentItem?.status == .readyToPlay else { return }
         let duration = player.currentItem?.duration.seconds ?? .nan
+        if restoring, duration.isFinite, duration > 0, seconds >= duration {
+            failPlayback("This video ends before your saved position.")
+            return
+        }
         let target = duration.isFinite && duration > 0 ? min(max(0, seconds), max(0, duration - 0.25)) : max(0, seconds)
         let request = UUID()
         nativeSeekID = request
@@ -338,9 +443,23 @@ public final class PlaybackEngine: NSObject, ObservableObject {
             lastMotionAt = .now
         }
         guard presenting, position > 0 || sample != nil else { return }
+        let action = PlaybackSkip.action(episode: currentEpisode, position: position, duration: duration)
+        if skipAction != action { skipAction = action }
         sample = (position, duration)
         onTimeUpdate?(position, duration)
         recordProgress(force: false)
+    }
+
+    func performSkipAction() {
+        guard !state.isTerminal else { return }
+        switch skipAction {
+        case .intro(let end): seek(to: end)
+        case .credits:
+            finishPlayback()
+            player?.pause()
+            extendedController?.stop()
+        case nil: break
+        }
     }
 
     private func finishPlayback() {
@@ -354,6 +473,7 @@ public final class PlaybackEngine: NSObject, ObservableObject {
 
     private func failPlayback(_ message: String) {
         guard !state.isTerminal else { return }
+        refreshLink = refreshLink || currentStream?.isExpired == true
         recordProgress(force: true)
         setState(.failed(message))
         extendedController?.stop()
@@ -409,6 +529,9 @@ public final class PlaybackEngine: NSObject, ObservableObject {
     public func waitForProgressWrites() async { await progressTask?.value }
 
     private func stopNativePlayer() {
+        preferenceTask?.cancel()
+        preferenceTask = nil
+        nativeAudioOnlySince = nil
         timeObservation = nil
         cancellables.removeAll()
         nativeSeekID = nil
@@ -431,6 +554,9 @@ public final class PlaybackEngine: NSObject, ObservableObject {
         currentMediaItem = nil
         currentEpisode = nil
         sample = nil
+        initialPosition = 0
+        refreshLink = false
+        skipAction = nil
         lastPersistedPosition = nil
         lastPersistedAt = .distantPast
         wasPlayingBeforeInterruption = false

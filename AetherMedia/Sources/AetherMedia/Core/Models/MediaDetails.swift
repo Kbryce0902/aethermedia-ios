@@ -22,6 +22,12 @@ public struct MediaDetails: Identifiable, Codable, Sendable, Equatable {
     public let seasons: [Season]
     public let cast: [CastMember]
     
+    public let logoURL: URL?
+    public let ageRating: String?
+    public let trailerURL: URL?
+    public let directors: [String]
+    public let writers: [String]
+
     public init(
         id: String,
         title: String,
@@ -41,7 +47,12 @@ public struct MediaDetails: Identifiable, Codable, Sendable, Equatable {
         tmdbId: Int? = nil,
         status: String? = nil,
         seasons: [Season] = [],
-        cast: [CastMember] = []
+        cast: [CastMember] = [],
+        logoURL: URL? = nil,
+        ageRating: String? = nil,
+        trailerURL: URL? = nil,
+        directors: [String] = [],
+        writers: [String] = []
     ) {
         self.id = id
         self.title = title
@@ -62,6 +73,11 @@ public struct MediaDetails: Identifiable, Codable, Sendable, Equatable {
         self.status = status
         self.seasons = seasons
         self.cast = cast
+        self.logoURL = logoURL
+        self.ageRating = ageRating
+        self.trailerURL = trailerURL
+        self.directors = directors
+        self.writers = writers
     }
     
     public var formattedRuntime: String {
@@ -85,7 +101,7 @@ public struct MediaDetails: Identifiable, Codable, Sendable, Equatable {
             rating: rating,
             type: type,
             imdbId: imdbId,
-            tmdbId: tmdbId
+            tmdbId: tmdbId, genres: genres, released: releaseDate
         )
     }
 }

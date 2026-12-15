@@ -15,11 +15,12 @@ public final class BuiltInTorrentioProvider: MediaProviderProtocol, Sendable {
     private let transport: StremioTransport
     private let metadata: StremioMetadataClient
     private let endpoint: URL
+    var usesDefaultEndpoint: Bool { endpoint.absoluteString == "https://torrentio.strem.fun" }
 
     public init(session: URLSession = .shared, endpoint: URL = URL(string: "https://torrentio.strem.fun")!,
                 metadata: StremioMetadataClient? = nil) {
         self.transport = StremioTransport(session: session)
-        self.metadata = metadata ?? StremioMetadataClient(session: session)
+        self.metadata = metadata ?? (session === URLSession.shared ? .shared : StremioMetadataClient(session: session))
         self.endpoint = endpoint
     }
     public func fetchCatalog(category: CatalogCategory) async throws -> [MediaItem] {
@@ -35,16 +36,16 @@ public final class BuiltInTorrentioProvider: MediaProviderProtocol, Sendable {
         let path = "/stream/\(isSeries ? "series" : "movie")/\(StremioTransport.escape(videoId)).json"
         let url = URL(string: endpoint.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + path)!
         let result = try await transport.get(StreamResponse.self, url: url)
-        return result.streams.compactMap { stream in
+        return result.streams.prefix(1500).compactMap { stream in
             let hash = SourceStream.extractHash(from: stream.infoHash)
-            let direct = stream.url.flatMap(URL.init(string:)).flatMap { $0.scheme?.lowercased() == "https" ? $0 : nil }
+            let direct = stream.url.flatMap(URL.init(string:)).flatMap { $0.scheme?.lowercased() == "https" && $0.host != nil && $0.user == nil && $0.password == nil ? $0 : nil }
             guard hash != nil || direct != nil else { return nil }
             let title = stream.title ?? stream.description ?? stream.name ?? item.title
             return SourceStream(id: "\(id):\(hash ?? direct!.absoluteString):\(stream.fileIdx ?? -1)",
                                 title: title, providerName: displayName, sizeBytes: stream.behaviorHints?.videoSize,
                                 isRealDebridCached: false, magnetURL: hash.map { "magnet:?xt=urn:btih:\($0)" },
                                 infoHash: hash, fileIndex: stream.fileIdx, originalFileName: stream.behaviorHints?.filename,
-                                providerId: id, directURL: direct)
+                                providerId: id, directURL: direct, targetSeason: episode?.seasonNumber, targetEpisode: episode?.episodeNumber)
         }
     }
     public func resolve(source: SourceStream, using debridClient: RealDebridClientProtocol) async throws -> PlayableStream {
@@ -52,7 +53,7 @@ public final class BuiltInTorrentioProvider: MediaProviderProtocol, Sendable {
             return PlayableStream(streamURL: url, title: source.title, filename: source.originalFileName ?? url.lastPathComponent, originalSource: source)
         }
         if let magnet = source.magnetURL {
-            let playable = try await debridClient.resolveMagnetToStream(magnet: magnet, preferredFileIndex: source.fileIndex, preferredFileName: source.originalFileName)
+            let playable = try await debridClient.resolveMagnetToStream(magnet: magnet, preferredFileIndex: source.fileIndex, preferredFileName: source.originalFileName, season: source.targetSeason, episode: source.targetEpisode)
             return playable.withOriginalSource(source)
         }
         throw RealDebridError.debridLinkResolutionFailed("The provider returned no valid HTTPS playback URL or magnet.")

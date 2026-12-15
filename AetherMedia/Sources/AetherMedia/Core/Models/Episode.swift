@@ -12,6 +12,9 @@ public struct Episode: Identifiable, Codable, Sendable, Equatable, Hashable {
     public let runtimeMinutes: Int?
     public let rating: Double?
     
+    public let introEndSeconds: Double?
+    public let creditsStartSeconds: Double?
+
     public init(
         id: String,
         seasonNumber: Int,
@@ -21,7 +24,9 @@ public struct Episode: Identifiable, Codable, Sendable, Equatable, Hashable {
         stillURL: URL? = nil,
         airDate: String? = nil,
         runtimeMinutes: Int? = nil,
-        rating: Double? = nil
+        rating: Double? = nil,
+        introEndSeconds: Double? = nil,
+        creditsStartSeconds: Double? = nil
     ) {
         self.id = id
         self.seasonNumber = seasonNumber
@@ -32,9 +37,18 @@ public struct Episode: Identifiable, Codable, Sendable, Equatable, Hashable {
         self.airDate = airDate
         self.runtimeMinutes = runtimeMinutes
         self.rating = rating
+        self.introEndSeconds = introEndSeconds
+        self.creditsStartSeconds = creditsStartSeconds
     }
     
     public var code: String {
         String(format: "S%02dE%02d", seasonNumber, episodeNumber)
+    }
+}
+
+extension Episode {
+    var isReleased: Bool {
+        guard let airDate, airDate.count >= 10 else { return true }
+        return airDate.prefix(10) <= Date().ISO8601Format().prefix(10)
     }
 }

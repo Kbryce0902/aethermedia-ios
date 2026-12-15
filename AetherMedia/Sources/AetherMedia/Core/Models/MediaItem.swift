@@ -15,6 +15,9 @@ public struct MediaItem: Identifiable, Codable, Sendable, Equatable, Hashable {
     public let providerId: String?
     public var movieCollection: OrderedMovieCollection?
     
+    public let genres: [String]?
+    public let released: String?
+
     public init(
         id: String,
         title: String,
@@ -27,7 +30,9 @@ public struct MediaItem: Identifiable, Codable, Sendable, Equatable, Hashable {
         imdbId: String? = nil,
         tmdbId: Int? = nil,
         providerId: String? = nil,
-        movieCollection: OrderedMovieCollection? = nil
+        movieCollection: OrderedMovieCollection? = nil,
+        genres: [String]? = nil,
+        released: String? = nil
     ) {
         self.id = id
         self.title = title
@@ -41,6 +46,8 @@ public struct MediaItem: Identifiable, Codable, Sendable, Equatable, Hashable {
         self.tmdbId = tmdbId
         self.providerId = providerId
         self.movieCollection = movieCollection
+        self.genres = genres
+        self.released = released
     }
     
     public var formattedRating: String {

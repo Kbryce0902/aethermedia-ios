@@ -4,7 +4,9 @@ import UIKit
 @MainActor
 struct ExtendedVideoPlayer: View {
     @ObservedObject var controller: ExtendedPlaybackController
-    @State private var showControls = true
+    let showControls: Bool
+    let toggleControls: () -> Void
+    let interacted: () -> Void
     @State private var scrubbing = false
     @State private var seekValue: Double = 0
 
@@ -14,19 +16,21 @@ struct ExtendedVideoPlayer: View {
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
-            Color.clear
-                .contentShape(Rectangle())
-                .ignoresSafeArea()
-                .onTapGesture { showControls.toggle() }
-                .accessibilityHidden(true)
+            HStack(spacing: 0) {
+                tapArea(skip: -10)
+                tapArea(skip: 10)
+            }
+            .ignoresSafeArea()
+            .accessibilityHidden(true)
 
-            if showControls {
+            if showControls || scrubbing {
                 VStack {
                     Spacer()
                     transport
                     Spacer()
                     timeline
                 }
+                .padding(.top, 54)
                 .padding(.horizontal, 16)
                 .padding(.bottom, 12)
             }
@@ -34,10 +38,20 @@ struct ExtendedVideoPlayer: View {
         .foregroundStyle(.white)
     }
 
+    private func tapArea(skip: Double) -> some View {
+        Color.clear
+            .contentShape(Rectangle())
+            .onTapGesture(count: 2) {
+                controller.seek(to: controller.currentSeconds + skip)
+                interacted()
+            }
+            .onTapGesture(perform: toggleControls)
+    }
+
     private var transport: some View {
         let playing = controller.state == .playing || controller.state == .buffering || controller.state == .loading
-        return HStack(spacing: 28) {
-            Button { controller.seek(to: controller.currentSeconds - 10) } label: {
+        return HStack(spacing: 20) {
+            Button { controller.seek(to: controller.currentSeconds - 10); interacted() } label: {
                 Image(systemName: "gobackward.10")
             }
             .accessibilityLabel("Back ten seconds")
@@ -50,7 +64,7 @@ struct ExtendedVideoPlayer: View {
             .accessibilityLabel(playing ? "Pause" : "Play")
             .accessibilityIdentifier("extended-play-pause")
 
-            Button { controller.seek(to: controller.currentSeconds + 10) } label: {
+            Button { controller.seek(to: controller.currentSeconds + 10); interacted() } label: {
                 Image(systemName: "goforward.10")
             }
             .accessibilityLabel("Forward ten seconds")
@@ -76,6 +90,7 @@ struct ExtendedVideoPlayer: View {
                 } else {
                     controller.seek(to: seekValue)
                     scrubbing = false
+                    interacted()
                 }
             })
             .disabled(!controller.canSeek || controller.isSeeking)
@@ -101,7 +116,8 @@ struct ExtendedVideoPlayer: View {
                 Text("Seeking is unavailable for this stream.").font(.footnote)
             }
         }
-        .padding(16)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18))
     }
 
@@ -113,7 +129,7 @@ struct ExtendedVideoPlayer: View {
                 }
             }
         } label: {
-            Image(systemName: "speaker.wave.2")
+            Image(systemName: "speaker.wave.2").frame(minWidth: 44, minHeight: 44)
         }
         .accessibilityLabel("Audio tracks")
     }
@@ -127,7 +143,7 @@ struct ExtendedVideoPlayer: View {
                 }
             }
         } label: {
-            Image(systemName: "captions.bubble")
+            Image(systemName: "captions.bubble").frame(minWidth: 44, minHeight: 44)
         }
         .accessibilityLabel("Subtitles")
     }

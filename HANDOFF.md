@@ -1,5 +1,24 @@
 # AetherMedia handoff
 
+## 0.4.0 (build 11) · December 14, 2026
+
+### Review checkpoint
+
+Verified all 109 paths including binary fixtures and their modes against the 0.3.7 public tree `0aff8f50745be7be211561f12251120fc8c049e5`. Keep the iOS 17 deployment floor, bundle and Keychain identifiers, existing JSON stores, cloud selections, watch contexts and preference keys. Keep the pinned VLCKit binary and notices for reproducibility. No new external runtime or signing service.
+
+- Discovery waited for nested task groups, even after playable results. Duplicate identity included provider ID. Built-in Torrentio dropped episode targeting before resolution. The same default endpoint was queried through two paths.
+- Cloud reuse inspected up to 25 pages per attempt. Global instant availability is unavailable. A listed hash is only a ranking hint until the selected file and link are verified.
+- The player could retry a bad link in a different engine but had no session coordinator. Preserve the last position across failures and single-use expired-link renewal.
+- Home fetched sequentially and loaded account data during browsing. Tabs destroyed their navigation state. Catalog parsing, repeated image downloads, inaccessible gestures and manual source selection all affected ordinary browsing.
+- Initial changes cover optional model fields, episode forwarding, versioning and the existing verified public-film test. Build, UI and account tests pending.
+
+
+### Implementation checkpoint
+
+- New AutomaticPlayback actor and StreamRanking policy drive WatchSessionView. Red Light streams independent backend batches. ProviderManager skips duplicate automatic Torrentio calls. RealDebridClient reuses a short-lived account-bound inventory for automatic requests.
+- Home, Search, MainTabView, ArtworkCard, CataloguePlan, StremioMetadataClient and detail screens share artwork, lazy rows and metadata. Library and Profile separate everyday controls from advanced options.
+- PlaybackEngine, ExtendedPlaybackController, PlayerView and ExtendedVideoPlayer handle automatic recovery, track selection, playback controls, rotation and next-episode handoff. Added portable and hosted tests and adapted PlaybackFlowTests. Hosted build pending.
+
 ## 0.3.7 (build 10) — verified device build
 
 

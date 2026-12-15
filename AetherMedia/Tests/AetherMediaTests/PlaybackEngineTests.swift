@@ -4,6 +4,60 @@ import UIKit
 @testable import AetherMedia
 
 final class PlaybackEngineTests: XCTestCase {
+    func testSkipActionsRequireRealMarkersAndValidClock() {
+        let episode = Episode(id: "episode", seasonNumber: 1, episodeNumber: 1, title: "Fixture",
+                              introEndSeconds: 90, creditsStartSeconds: 1230)
+        XCTAssertNil(PlaybackSkip.action(episode: nil, position: 10, duration: 1300))
+        XCTAssertNil(PlaybackSkip.action(episode: episode, position: 10, duration: .nan))
+        XCTAssertNil(PlaybackSkip.action(episode: episode, position: 10, duration: 85))
+        XCTAssertEqual(PlaybackSkip.action(episode: episode, position: 10, duration: 1300), .intro(90))
+        XCTAssertNil(PlaybackSkip.action(episode: episode, position: 90, duration: 1300))
+        XCTAssertEqual(PlaybackSkip.action(episode: episode, position: 1230, duration: 1300), .credits)
+        XCTAssertNil(PlaybackSkip.action(episode: episode, position: 1300, duration: 1300))
+    }
+
+    func testTrackPreferencesHandleRegionalTagsAndNamedTracks() {
+        XCTAssertTrue(PlaybackPreferences.matches("en", language: "en-GB", name: "Audio 1"))
+        XCTAssertTrue(PlaybackPreferences.matches("fr", language: nil, name: "French [SDH]"))
+        XCTAssertFalse(PlaybackPreferences.matches("en", language: "es", name: "Spanish"))
+        XCTAssertFalse(PlaybackPreferences.matches("", language: "en", name: "English"))
+    }
+
+    @MainActor func testEngineOverrideAndLanguageDefaultsStayLocal() throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set("extended", forKey: "playbackEngine")
+        defaults.set("fr", forKey: "audioLanguage")
+        defaults.set("ja", forKey: "subtitleLanguage")
+        XCTAssertNil(PlaybackPreferences(defaults: defaults).subtitles)
+        defaults.set(true, forKey: "autoSubtitles")
+        XCTAssertEqual(PlaybackPreferences(defaults: defaults).subtitles, "ja")
+        XCTAssertEqual(PlaybackPreferences(defaults: defaults).audio, "fr")
+        let engine = PlaybackEngine(defaults: defaults)
+        defer { engine.cleanupPlayer() }
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "controls", withExtension: "mp4"))
+        engine.loadAndPlay(stream: PlayableStream(streamURL: url, title: "Test", filename: "controls.mp4"),
+                           mediaItem: MediaItem(id: "test", title: "Test"))
+        XCTAssertEqual(engine.activeEngine, .vlcKit)
+    }
+
+    @MainActor func testShortReplacementDoesNotMarkOriginalWatched() async throws {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "controls", withExtension: "mp4"))
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let persistence = PersistenceService(customStorageDirectory: directory)
+        let engine = PlaybackEngine(persistence: persistence)
+        defer { engine.cleanupPlayer(); try? FileManager.default.removeItem(at: directory) }
+        engine.loadAndPlay(stream: PlayableStream(streamURL: url, title: "Test", filename: "controls.mp4"),
+                           mediaItem: MediaItem(id: "test", title: "Test"), startAtSeconds: 600)
+        try await waitUntil { engine.state.isTerminal }
+        guard case .failed = engine.state else { return XCTFail("Too-short source must trigger recovery") }
+        XCTAssertEqual(engine.recoveryPosition, 600)
+        await engine.waitForProgressWrites()
+        let saved = await persistence.getProgress(mediaItemId: "test", episodeId: nil)
+        XCTAssertNil(saved)
+    }
+
     @MainActor func testPlayerCreationAndCompleteCleanup() {
         let engine = PlaybackEngine()
         let media = MediaItem(id: "fixture", title: "Fixture")
@@ -41,7 +95,9 @@ final class PlaybackEngineTests: XCTestCase {
     }
     @MainActor func testExpiredStreamIsRejected() {
         let engine = PlaybackEngine()
-        engine.loadAndPlay(stream: PlayableStream(streamURL: URL(fileURLWithPath: "/fixture.mp4"), title: "Fixture", filename: "fixture.mp4", expiresAt: .distantPast), mediaItem: MediaItem(id: "fixture", title: "Fixture"))
+        engine.loadAndPlay(stream: PlayableStream(streamURL: URL(fileURLWithPath: "/fixture.mp4"), title: "Fixture", filename: "fixture.mp4", expiresAt: .distantPast), mediaItem: MediaItem(id: "fixture", title: "Fixture"), startAtSeconds: 148)
+        XCTAssertEqual(engine.recoveryPosition, 148)
+        XCTAssertTrue(engine.refreshLink)
         XCTAssertNil(engine.player)
         guard case .failed(let message) = engine.state else { return XCTFail("Expected expired link failure") }
         XCTAssertTrue(message.contains("expired"))

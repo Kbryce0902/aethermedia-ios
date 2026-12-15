@@ -1,195 +1,162 @@
 import SwiftUI
 
-/// Search screen with debounced queries, category filters, history chips, and results grid
 @MainActor
 public struct SearchView: View {
     @State private var query = ""
     @State private var results: [MediaItem] = []
-    @State private var searchHistory: [String] = []
-    @State private var isSearching = false
-    @State private var selectedItem: MediaItem?
+    @State private var trending: [MediaItem] = []
+    @State private var history: [String] = []
+    @State private var searching = false
+    @State private var selected: MediaItem?
     @State private var errorMessage: String?
-    @State private var searchTask: Task<Void, Never>?
-    @State private var searchGeneration = UUID()
-    
+    @State private var retry = 0
+    @State private var filter: Scope = .all
+
+    private enum Scope: String, CaseIterable {
+        case all = "All", movies = "Movies", shows = "TV Shows"
+    }
+
     private let providerManager: ProviderManager
     private let persistence: PersistenceServiceProtocol
-    
-    public init(
-        providerManager: ProviderManager = .shared,
-        persistence: PersistenceServiceProtocol = PersistenceService.shared
-    ) {
+    private let metadata: StremioMetadataClient
+
+    public init(providerManager: ProviderManager = .shared,
+                persistence: PersistenceServiceProtocol = PersistenceService.shared,
+                metadata: StremioMetadataClient = .shared) {
         self.providerManager = providerManager
         self.persistence = persistence
+        self.metadata = metadata
     }
-    
-    private let columns = [
-        GridItem(.adaptive(minimum: 110, maximum: 160), spacing: 14)
-    ]
-    
+
+    private var term: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var matches: [MediaItem] {
+        switch filter {
+        case .all: return results
+        case .movies: return results.filter { $0.type == .movie }
+        case .shows: return results.filter { $0.type == .tvShow || $0.type == .anime }
+        }
+    }
+
     public var body: some View {
         NavigationStack {
-            VStack(spacing: 0) {
-                
-                // Search Input Field with Glass Styling
-                HStack(spacing: 10) {
-                    Image(systemName: "magnifyingglass")
-                        .foregroundColor(.secondary)
-                    
-                    TextField("Search movies, shows, or paste magnet...", text: $query)
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.never)
-                        .onSubmit {
-                            performSearch()
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 18) {
+                    if term.isEmpty {
+                        if !history.isEmpty { recent }
+                        if !trending.isEmpty {
+                            Text("Popular Right Now").font(.title3.bold())
+                            grid(trending)
                         }
-                    
-                    if !query.isEmpty {
-                        Button(action: {
-                            query = ""
-                            results = []
-                        }) {
-                            Image(systemName: "xmark.circle.fill")
-                                .foregroundColor(.secondary)
+                    } else if searching {
+                        ProgressView("Searching…").frame(maxWidth: .infinity).padding(.top, 36)
+                    } else if let errorMessage {
+                        ErrorStateBanner(message: errorMessage) { retry += 1 }
+                    } else {
+                        if !results.isEmpty && results.first?.type != .directStream {
+                            Picker("Filter results", selection: $filter) {
+                                ForEach(Scope.allCases, id: \.self) { scope in Text(scope.rawValue).tag(scope) }
+                            }.pickerStyle(.segmented)
                         }
+                        if matches.isEmpty { ContentUnavailableView.search(text: term) }
+                        else { grid(matches) }
                     }
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 12)
-                .liquidGlass(style: .card, cornerRadius: 16)
-                .padding(.horizontal, 16)
-                .padding(.top, 8)
-                .padding(.bottom, 12)
-                
-                if let errorMessage {
-                    Text(errorMessage).font(.footnote).foregroundStyle(.orange).padding(.horizontal, 16)
-                }
-
-                // Content Body
-                if isSearching {
-                    Spacer()
-                    ProgressView("Searching providers...")
-                    Spacer()
-                } else if !results.isEmpty {
-                    resultsGrid
-                } else if !searchHistory.isEmpty && query.isEmpty {
-                    searchHistorySection
-                } else if !query.isEmpty {
-                    EmptyStateCard(
-                        icon: "magnifyingglass",
-                        title: "No Results Found",
-                        message: "We couldn't find matches for '\(query)'."
-                    )
-                    .padding(.top, 40)
-                    Spacer()
-                } else {
-                    EmptyStateCard(
-                        icon: "film.stack",
-                        title: "Discover Media",
-                        message: "Search across all enabled providers, cached Real-Debrid streams, and your cloud library."
-                    )
-                    .padding(.top, 40)
-                    Spacer()
-                }
+                .padding(16)
             }
             .navigationTitle("Search")
-            .onChange(of: query) { _, _ in performSearch(debounce: true) }
-            .onDisappear { searchTask?.cancel(); isSearching = false }
-            .task {
-                searchHistory = await persistence.loadSearchHistory()
-            }
-            .navigationDestination(item: $selectedItem) { item in
-                MediaDetailView(mediaItem: item)
-            }
-        }
-    }
-    
-    // MARK: - Results Grid
-    
-    private var resultsGrid: some View {
-        ScrollView(.vertical, showsIndicators: false) {
-            LazyVGrid(columns: columns, spacing: 16) {
-                ForEach(results) { item in
-                    ArtworkCard(item: item, mode: .poster) {
-                        selectedItem = item
-                    }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    ProfileButton(onDismiss: { Task { history = await persistence.loadSearchHistory() } })
                 }
             }
-            .padding(16)
-            .padding(.bottom, 80)
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
+                        prompt: "Movies and TV shows")
+            .scrollDismissesKeyboard(.immediately)
+            .onSubmit(of: .search) { remember(term) }
+            .task { history = await persistence.loadSearchHistory() }
+            .task(id: "\(retry):\(term)") { await search(term) }
+            .navigationDestination(item: $selected) { item in
+                MediaDetailView(mediaItem: item, providerManager: providerManager, persistence: persistence, metadata: metadata)
+            }
         }
     }
-    
-    // MARK: - Search History
-    
-    private var searchHistorySection: some View {
-        VStack(alignment: .leading, spacing: 12) {
+
+    private var recent: some View {
+        VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("Recent Searches")
-                    .font(.headline)
-                    .fontWeight(.bold)
+                Text("Recent Searches").font(.headline)
                 Spacer()
                 Button("Clear") {
                     Task {
                         await persistence.clearSearchHistory()
-                        searchHistory = []
+                        history = []
                     }
-                }
-                .font(.subheadline)
-                .foregroundColor(.secondary)
+                }.frame(minHeight: 44)
             }
-            .padding(.horizontal, 16)
-            
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(searchHistory, id: \.self) { term in
-                        Button(action: {
-                            query = term
-                            performSearch()
-                        }) {
-                            Text(term)
-                                .font(.subheadline)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 8)
-                                .liquidGlass(style: .floatingPill, cornerRadius: 16)
-                        }
+                LazyHStack {
+                    ForEach(history, id: \.self) { previous in
+                        Button(previous) { query = previous }
+                            .lineLimit(1).buttonStyle(.bordered).buttonBorderShape(.capsule)
                     }
                 }
-                .padding(.horizontal, 16)
             }
-            
-            Spacer()
         }
-        .padding(.top, 16)
     }
-    
-    // MARK: - Search Execution
-    
-    private func performSearch(debounce: Bool = false) {
-        searchTask?.cancel()
-        let generation = UUID()
-        searchGeneration = generation
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        errorMessage = nil
-        guard !trimmed.isEmpty else { results = []; isSearching = false; return }
-        isSearching = true
-        searchTask = Task {
-            do {
-                if debounce { try await Task.sleep(nanoseconds: 350_000_000) }
-                let found = try await providerManager.search(query: trimmed)
-                try Task.checkCancellation()
-                guard generation == searchGeneration else { return }
-                results = found
-                if !debounce && SourceStream.normalizedMagnet(trimmed) == nil {
-                    await persistence.addSearchQuery(trimmed)
-                    searchHistory = await persistence.loadSearchHistory()
+
+    private func grid(_ items: [MediaItem]) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 102, maximum: 162), spacing: 12)], spacing: 18) {
+            ForEach(items) { item in
+                ArtworkCard(item: item) {
+                    remember(term)
+                    selected = item
                 }
-                isSearching = false
-            } catch {
-                guard !Task.isCancelled, generation == searchGeneration else { return }
-                results = []
-                errorMessage = error.localizedDescription
-                isSearching = false
             }
+        }
+    }
+
+    private func remember(_ input: String) {
+        guard !input.isEmpty, !input.lowercased().hasPrefix("magnet:"),
+              SourceStream.normalizedMagnet(input) == nil, !input.contains("://") else { return }
+        Task {
+            await persistence.addSearchQuery(input)
+            history = await persistence.loadSearchHistory()
+        }
+    }
+
+    private func search(_ input: String) async {
+        errorMessage = nil
+        filter = .all
+        results = []
+        guard !input.isEmpty else {
+            searching = false
+            if trending.isEmpty, let items = try? await metadata.catalog(category: .trending), !Task.isCancelled {
+                trending = Array(items.prefix(24))
+            }
+            return
+        }
+        searching = true
+        defer { if !Task.isCancelled { searching = false } }
+        do {
+            try await Task.sleep(for: .milliseconds(330))
+            let items: [MediaItem]
+            if SourceStream.normalizedMagnet(input) != nil {
+                guard providerManager.allProviders().contains(where: { $0.id == "builtin.magnet" && $0.isEnabled }) else {
+                    errorMessage = "Manual import is turned off in Advanced Settings."
+                    return
+                }
+                items = try await providerManager.search(query: input)
+            } else if input.lowercased().hasPrefix("magnet:") || input.contains("://") {
+                errorMessage = "Enter a movie or TV show title."
+                return
+            } else {
+                // Keep private cloud filenames and large cloud inventory requests out of browsing.
+                items = try await metadata.search(query: input)
+            }
+            try Task.checkCancellation()
+            results = items
+        } catch {
+            if !Task.isCancelled { errorMessage = "Search couldn’t load. Check your connection." }
         }
     }
 }

@@ -4,11 +4,12 @@ import SwiftUI
 @MainActor
 public struct LibraryView: View {
     public enum LibraryTab: String, CaseIterable {
-        case watchlist = "Watchlist"
+        case watchlist = "My List"
         case favorites = "Favorites"
-        case rdCloud = "Debrid Cloud"
+        case rdCloud = "Cloud"
     }
     
+    @State private var cloudQuery = ""
     @State private var selectedTab: LibraryTab = .watchlist
     @State private var watchlistItems: [MediaItem] = []
     @State private var favoriteItems: [MediaItem] = []
@@ -61,12 +62,15 @@ public struct LibraryView: View {
                     rdCloudContent
                 }
             }
-            .navigationTitle("Library")
+            .navigationTitle("My Library")
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItem(placement: .topBarTrailing) { ProfileButton() }
+                if selectedTab == .rdCloud {
+                    ToolbarItem(placement: .topBarLeading) {
                     Button(action: { showingMagnetSheet = true }) {
                         Image(systemName: "plus.circle.fill")
                             .font(.headline)
+                    }.accessibilityLabel("Import magnet")
                     }
                 }
             }
@@ -81,7 +85,7 @@ public struct LibraryView: View {
                     await loadCloudTorrents()
                 }
             }
-            .task {
+            .task(id: selectedTab) {
                 await reloadData()
             }
             .refreshable {
@@ -101,7 +105,7 @@ public struct LibraryView: View {
             if watchlistItems.isEmpty {
                 EmptyStateCard(
                     icon: "bookmark",
-                    title: "Watchlist is Empty",
+                    title: "My List is Empty",
                     message: "Save movies and TV shows from details to watch them later."
                 )
                 .padding(.top, 40)
@@ -177,9 +181,9 @@ public struct LibraryView: View {
                         Spacer()
                     } else {
                         List {
-                            ForEach(cloudTorrents) { torrent in torrentRow(torrent) }
+                            ForEach(filteredCloud) { torrent in torrentRow(torrent) }
                                 .onDelete(perform: deleteTorrent)
-                        }.listStyle(PlainListStyle())
+                        }.listStyle(PlainListStyle()).searchable(text: $cloudQuery, prompt: "Search cloud files")
                     }
                 }
             }
@@ -241,8 +245,8 @@ public struct LibraryView: View {
         watchlistItems = await persistence.loadWatchlist()
         favoriteItems = await persistence.loadFavorites()
         if debridClient.isAuthenticated {
-            await loadCloudTorrents()
-        }
+            if selectedTab == .rdCloud { await loadCloudTorrents() }
+        } else { cloudTorrents = [] }
     }
     
     private func loadCloudTorrents() async {
@@ -266,8 +270,13 @@ public struct LibraryView: View {
         }
     }
     
+    private var filteredCloud: [RDTorrent] {
+        cloudQuery.isEmpty ? cloudTorrents : cloudTorrents.filter { $0.filename.localizedCaseInsensitiveContains(cloudQuery) }
+    }
+
     private func deleteTorrent(at offsets: IndexSet) {
-        let targets = offsets.compactMap { cloudTorrents.indices.contains($0) ? cloudTorrents[$0] : nil }
+        let rows = filteredCloud
+        let targets = offsets.compactMap { rows.indices.contains($0) ? rows[$0] : nil }
         Task {
             do {
                 for torrent in targets { try await debridClient.deleteTorrent(id: torrent.id) }
