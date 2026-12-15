@@ -8,6 +8,26 @@
 
 Restored provider management, Red Light, direct imports, cloud, Real-Debrid, both players, the selection model and sheet, and the original fixture tests. Removed the automatic session, stream ranking and automatic attempt loop. MediaDetailView keeps the 0.4.2 artwork and layout and presents the manual 0.3.7 picker. Search again calls ProviderManager for titles and includes a Cloud filter. Settings retains the current appearance switch. No account reauthorization or watch data reset is part of this change.
 
+### Comparison checkpoint
+
+Verified 26 exact Git blob IDs in the local index and published tree against the 0.3.7 device release. The file list and reference hashes are in [rollback-0.3.7.json](AetherMedia/verification/rollback-0.3.7.json). The original source request, picker dismissal, player cover and details loading sections also match inside MediaDetailView. Run `python3 AetherMedia/verification/verify_rollback.py` from the repository root to repeat this comparison using the recorded hashes. SourceSelectionSheet retains three original whitespace-only lines for exact parity.
+
+The 0.4.2 catalog, richer metadata model, artwork, theme, home collections and library UI remain. Search uses the enabled providers again. The only addition to the old progress read in MediaDetailView supplies the per-episode progress bars. The existing signing identity and storage locations are unchanged. Original Red Light settings may load defaults if a 0.4-only service name is present in saved configuration. No migration overwrites the Keychain. The opt-in account test retains its isolated storage and public film checks. Removed its dependency on 0.4-specific discovery and ranking.
+
+### Build checkpoint
+
+The initial public macOS 26 job timed out waiting for a runner. The retry remained queued. Restored the exact 0.3.7 workflow file, changing only the standard runner label back to macOS 15. GitHub run [49510042637](https://github.com/Kbryce0902/aethermedia-ios/actions/runs/49510042637) passed project validation, core tests and Red Light public discovery.
+
+### Release verification
+
+Build 14 completed on GitHub using Xcode 16.4 and Swift 6.1.2 at commit ea1c1a77cbabe5b802da988fec75852b192437c5. All 94 packaging checks passed. The core suite passed 103 and skipped one opt-in test. The hosted iOS suite passed 117 and skipped three opt-in tests. All three interactive simulator tests passed with real local media and controlled catalog and account responses. They covered Red Light selection, MKV failure recovery, controls and relaunch resume, next-season progression after reopening, and MP4 completion.
+
+The separate network check accepted 128 public film results across Comet, MediaFusion, Torrentio and APIBay. Torrent Downloads, Torz and Zilean failed during this check. No live account was used in 0.4.3. See [RESULTS.json](AetherMedia/verification/RESULTS.json) for the exact scope.
+
+The unsigned device archive passed CRC, iPhoneOS arm64, minimum iOS, version, bundle identity, embedded framework and signing checks. Its VLCKit binary hash matches the original 0.3.7 package. The release executable contains the manual picker and extended player. The automatic playback session and ranking symbols are absent.
+
+For physical verification, update in place using the same signer and container. Check login, library and watch progress. Compare the same authorized file through the same entry point and provider on both versions. Confirm that one selection causes only that file to be resolved. Check a saved cloud file and also a fresh authorized source. If a request fails, record the step and status privately. Never post credentials, private URLs or account data. Live resolution on the reported account, installation, hardware playback, PiP and AirPlay remain unverified on this build.
+
 ## 0.4.2 (build 13) · December 15, 2026
 
 ### Investigation

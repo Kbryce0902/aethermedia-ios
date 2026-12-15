@@ -1,44 +1,40 @@
 {
-  "version": "0.4.2",
-  "build": "13",
-  "source_commit": "d9e81ad4b331a3e0d2d81d5c5c62f01cae20df98",
-  "github_run": "https://github.com/Kbryce0902/aethermedia-ios/actions/runs/49500342249",
-  "github_job": 152388907111,
-  "toolchain": "Xcode 26.6 / Swift 6.3.3",
-  "offline_packaging_checks": 100,
+  "version": "0.4.3",
+  "build": "14",
+  "source_commit": "ea1c1a77cbabe5b802da988fec75852b192437c5",
+  "github_run": "https://github.com/Kbryce0902/aethermedia-ios/actions/runs/49510042637",
+  "github_job": 152422139719,
+  "toolchain": "Xcode 16.4 / Swift 6.1.2",
+  "offline_packaging_checks": 94,
   "core": {
-    "passed": 137,
+    "passed": 103,
     "skipped_opt_in": 1,
     "failures": 0
   },
   "hosted_ios": {
-    "passed": 156,
+    "passed": 117,
     "skipped_opt_in": 3,
     "failures": 0
   },
   "ui_ios": {
-    "passed": 7,
+    "passed": 3,
     "failures": 0,
     "uses_fixture_metadata_and_debrid_responses": true,
     "plays_real_media_over_http": true,
     "verified": [
-      "Light theme episode completion, countdown, start of next season and exact Resume S02E01 after closing",
-      "Manual episode selection, completion, next season across process restart",
-      "Light theme automatic movie launch without picker",
-      "MP4 completion removes movie from Continue Watching across process restart",
-      "Blocked UHD MKV recovery, pause, skip both directions, scrub, terminate and resume",
-      "Automatic refusals counted and Change Source enabled for a new lookup",
-      "Manual refusal leaves original and alternate choices enabled",
-      "Successful playback requires page two of the account in the simulator fixtures"
+      "Red Light manual stream selection, failed MKV recovery, pause, seek both ways, scrub and resume after app termination",
+      "Episode completion, relaunch and selecting the next season from Continue Watching",
+      "MP4 movie playback, completion and removal from Continue Watching after relaunch"
     ]
   },
-  "public_discovery": "redlight-public-source-49500342249.json",
+  "public_discovery": "redlight-public-source-49510042637.json",
+  "public_film": "128 accepted results for Big Buck Bunny from four of seven services. Discovery only.",
   "device_package": {
-    "version": "0.4.2",
-    "bundle_version": "13",
+    "version": "0.4.3",
+    "bundle_version": "14",
     "bundle_identifier": "com.kellen.aethermedia",
-    "size_bytes": 20566749,
-    "sha256": "3552bc40e10853995ea1f01cdb2c96475af2dd340e9eb2e95edf6a3cf6bda32a",
+    "size_bytes": 20391916,
+    "sha256": "c70183e4faedc140093bbb2efae98c079e99ea3dbfe784505b8ae123c00a2307",
     "cpu": "arm64",
     "mach_o_platform": "iOS device",
     "minimum_ios": "17.0",
@@ -51,21 +47,16 @@
     "has_code_signature_load_command": false,
     "has_embedded_profile": false,
     "signing_status": "Unsigned. Requires a compatible iOS signer.",
-    "source_commit": "d9e81ad4b331a3e0d2d81d5c5c62f01cae20df98",
-    "github_run": "https://github.com/Kbryce0902/aethermedia-ios/actions/runs/49500342249",
+    "source_commit": "ea1c1a77cbabe5b802da988fec75852b192437c5",
+    "github_run": "https://github.com/Kbryce0902/aethermedia-ios/actions/runs/49510042637",
     "physical_device_playback": "Pending physical installation and playback."
   },
-  "not_verified": [
-    "Physical installation and migration with Monolith or PersonalSigner",
-    "Physical AirPlay, native PiP, sleep and background, track and rotation behavior",
-    "AV1, HDR and Dolby Vision by device and source",
-    "Real cellular or weak network performance and 3–5 s startup target",
-    "Live Real-Debrid MKV and automatic switching of real remote links",
-    "Playback of the reported title. A source refusal was reproduced with controlled fixtures."
-  ],
-  "previous_version_account_check": "live-real-debrid-49444128102.json",
-  "previous_version_account_commit": "f6d5a52e5be014d92f42cb0887e256f0f844b71b",
-  "account_test": "live-real-debrid-49500511469.json",
-  "account_commit": "02b2e3804bde0c31edacb32969e7674e6e20707e",
-  "account_test_scope": "Live staged public film test on simulator, fresh authorization, temporary entry and token cleaned up. Automatic and manual selection verified with controlled API responses."
+  "rollback": "rollback-0.3.7.json",
+  "vlckit_binary_matches_037": true,
+  "unverified": [
+    "Live account resolution in 0.4.3",
+    "Original reported sources on the physical iPhone",
+    "Signer update in place and existing data on device",
+    "PiP, AirPlay and hardware-specific formats"
+  ]
 }

@@ -1,3 +1,14 @@
+# AetherMedia 0.4.3 · build 14
+
+## Restore the 0.3.7 playback flow
+
+- Restored the provider manager, source order, Red Light services, Torrentio, cloud and manual imports, source picker, Real-Debrid client, login, AVPlayer and bundled VideoLAN player code from the source commit used for the 0.3.7 IPA. See the [file comparison](AetherMedia/verification/rollback-0.3.7.json).
+- Removed automatic ranking, the four-source retry loop, automatic next-episode playback and the associated quality, language and engine overrides. Existing settings for those features have no effect in this version. The picker waits for a selection. Failed playback offers a return to the list.
+- Restored the original search through enabled providers, including cloud files. Added a Cloud filter in the current Search layout. Red Light’s dedicated page still searches only its own services for streams.
+- Retained the newer five tabs, rotating artwork, detail layouts, trailers, episode progress, My List, library and appearance controls. Continue Watching still offers the next unwatched episode once a show episode finishes.
+- Retained the bundle identifier, local storage and Keychain names. The original Red Light settings reader uses defaults when a newer configuration contains unrecognized services. Check any custom settings before saving. The 0.4-only WebTorrent, Archive and custom provider choices are absent.
+- This release restores client behavior. Real-Debrid can still decline a source. The previous screenshots do not establish that both versions selected the same file or followed the same provider route.
+
 # AetherMedia 0.4.2 · build 13
 
 ## Cloud playback compatibility

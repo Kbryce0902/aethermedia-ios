@@ -33,5 +33,10 @@
     "findSources",
     "loadDetails",
     "source sheet dismissal and PlayerView cover"
+  ],
+  "section_sha256": [
+    "82b3b4c16ae6beca3d80805bf6f6af05d8d5a647d770207ff4582636c35fd186",
+    "6b41661ed39b71dc27966d4a8cb03a060b767a1be7f97f6b7bcb8fe9a79c8623",
+    "b55e802bc82b020fb46c928725bf9eeff6c126fd0632c1d27a301b0e12198684"
   ]
 }
