@@ -1,5 +1,6 @@
 import SwiftUI
 import SafariServices
+import UniformTypeIdentifiers
 
 /// Media Details screen displaying artwork, synopsis, seasons/episodes, and source selection
 @MainActor
@@ -22,6 +23,8 @@ public struct MediaDetailView: View {
     @State private var history: [UserWatchProgress] = []
     @State private var similar: [MediaItem] = []
     @State private var showingTrailer = false
+    @State private var importingVideo = false
+    @State private var importError: String?
     @State private var didStart = false
     private var isSeries: Bool { mediaItem.type == .tvShow || mediaItem.type == .anime }
     private let playImmediately: Bool
@@ -86,6 +89,25 @@ public struct MediaDetailView: View {
                 similar = (try? await metadata.similar(to: mediaItem, genres: details.genres)) ?? []
             }
         }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Button { importingVideo = true } label: { Image(systemName: "folder") }
+                    .accessibilityLabel("Play from Files")
+                    .disabled(isSeries && selectedEpisode == nil)
+            }
+        }
+        .fileImporter(isPresented: $importingVideo, allowedContentTypes: [.item]) { result in
+            do {
+                let model = SourceSelectionModel(item: mediaItem, episode: selectedEpisode, manager: providerManager)
+                let stream = try model.openLocal(result.get())
+                let position = watchProgress?.shouldResume == true ? watchProgress?.positionSeconds : nil
+                let request = SourceRequest(episode: selectedEpisode, resumeSeconds: position, model: model)
+                activePlayback = PlaybackRequest(stream: stream, request: request)
+            } catch { importError = error.localizedDescription }
+        }
+        .alert("Couldn’t open video", isPresented: Binding(get: { importError != nil }, set: { if !$0 { importError = nil } })) {
+            Button("OK") { importError = nil }
+        } message: { Text(importError ?? "") }
         .sensoryFeedback(.selection, trigger: isInWatchlist)
         .sheet(item: $sourceRequest, onDismiss: {
             activePlayback = pendingPlayback

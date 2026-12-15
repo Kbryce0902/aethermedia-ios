@@ -27,11 +27,12 @@ enum StreamPreference {
             if let episode {
                 if source.targetSeason.map({ $0 != episode.seasonNumber }) == true ||
                     source.targetEpisode.map({ $0 != episode.episodeNumber }) == true { return nil }
-                let marker = #"(?i)\b(s\d+e\d+|\d+x\d+)"#
+                let marker = #"(?i)(?:^|[^a-z0-9])(?:s\d+e\d+|\d{1,2}x\d{1,3}(?!\d))"#
                 let target = file.range(of: marker, options: .regularExpression) == nil ? title : file
                 let exact = EpisodeReleaseMatcher.hasExactEpisode(target, episode: episode)
                 let pack = source.targetSeason == episode.seasonNumber && source.targetEpisode == episode.episodeNumber
-                guard exact || pack || (source.fileIndex != nil && target.range(of: marker, options: .regularExpression) == nil) else { return nil }
+                let hasMarker = target.range(of: marker, options: .regularExpression) != nil
+                guard exact || (!hasMarker && (pack || source.fileIndex != nil)) else { return nil }
             }
 
             let ext = (file as NSString).pathExtension.lowercased()
@@ -58,7 +59,9 @@ enum StreamPreference {
             self.source = source
             self.key = hash ?? source.directURL?.absoluteString ?? source.id
             self.rank = [
-                poor ? 0 : 1, ready ? 1 : 0, hd ? 1 : 0, compatibility,
+                source.isRealDebridCached && source.cloudTorrentId != nil ? 1 : 0,
+                poor ? 0 : 1, ready ? 1 : 0, source.seeds == 0 && !ready ? 0 : 1,
+                hd ? 1 : 0, compatibility,
                 resolution.sortOrder, format.isNativelySupportedByAVPlayer ? 1 : 0,
                 audio == "AAC" ? 1 : 0, quality.sortOrder, source.seeds ?? 0
             ]

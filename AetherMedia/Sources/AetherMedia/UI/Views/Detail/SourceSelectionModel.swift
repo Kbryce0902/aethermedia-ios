@@ -21,8 +21,41 @@ public final class SourceSelectionModel: ObservableObject {
 
     @Published private(set) var automatic: Bool
     @Published private(set) var attempt = 0
+    @Published private var refused = Set<String>()
+    private var tried = Set<String>()
     private var queue: [SourceStream]?
+    private var localAccess: LocalVideoAccess?
+
+    private func key(_ source: SourceStream) -> String {
+        SourceStream.extractHash(from: source.infoHash) ?? source.directURL?.absoluteString ?? source.id
+    }
+    func isRefused(_ source: SourceStream) -> Bool { refused.contains(key(source)) }
+    var canContinue: Bool {
+        guard canTryNext && !automatic && item.type != .cloudTorrent else { return false }
+        return !StreamPreference.ordered(sources.filter { !tried.contains(key($0)) }, episode: episode).isEmpty
+    }
+
+    func continuePlayback() async -> PlayableStream? {
+        guard canContinue, resolvingSourceId == nil, !Task.isCancelled else { return nil }
+        automatic = true
+        queue = nil
+        return await playBest()
+    }
+
+    func openLocal(_ url: URL) throws -> PlayableStream {
+        guard url.isFileURL, FormatSupportEvaluator.videoExtensions.contains(url.pathExtension.lowercased()) else {
+            throw LocalVideoError.unsupported
+        }
+        let access = LocalVideoAccess(url)
+        guard FileManager.default.isReadableFile(atPath: url.path) else { throw LocalVideoError.unreadable }
+        queue = nil
+        automatic = false
+        localAccess = access
+        return PlayableStream(streamURL: url, title: item.title, filename: url.lastPathComponent)
+    }
+
     private var canTryNext = false
+    private var preparationCount = 0
     private var automaticGeneration = UUID()
     var hasAlternative: Bool { automatic && queue?.isEmpty == false }
 
@@ -60,10 +93,11 @@ public final class SourceSelectionModel: ObservableObject {
     }
 
     public func resolveSource(_ source: SourceStream) async -> PlayableStream? {
-        guard resolvingSourceId == nil else { return nil }
+        guard resolvingSourceId == nil, !isRefused(source), !Task.isCancelled else { return nil }
         let generation = UUID()
         resolutionGeneration = generation
         resolvingSourceId = source.id
+        tried.insert(key(source))
         resolutionFailure = nil
         canTryNext = false
         defer { if generation == resolutionGeneration { resolvingSourceId = nil } }
@@ -75,6 +109,14 @@ public final class SourceSelectionModel: ObservableObject {
         } catch {
             guard !Task.isCancelled, generation == resolutionGeneration else { return nil }
             canTryNext = Self.sourceSpecific(error)
+            if let rd = error as? RealDebridError, case .requestFailed(let failure) = rd,
+               failure.code == 35, canTryNext {
+                refused.insert(key(source))
+                resolutionFailure = SourceResolutionFailure(sourceId: source.id,
+                    message: "Real-Debrid declined this file. Aether skipped its duplicate listings.",
+                    diagnosticDetails: failure.diagnosticDetails)
+                return nil
+            }
             let diagnostic = (error as? RealDebridError)?.diagnosticDetails
             resolutionFailure = SourceResolutionFailure(sourceId: source.id, message: error.localizedDescription,
                                                         diagnosticDetails: diagnostic)
@@ -90,7 +132,7 @@ public final class SourceSelectionModel: ObservableObject {
         case .requestFailed(let failure):
             guard [.addSource, .torrentInfo, .selectFile, .playbackLink].contains(failure.operation),
                   ![401, 429].contains(failure.statusCode) else { return false }
-            if let code = failure.code { return [7, 24, 35].contains(code) }
+            if let code = failure.code { return [7, 24, 26, 28, 29, 30, 35].contains(code) }
             return [404, 410].contains(failure.statusCode)
         default: return false
         }
@@ -103,10 +145,11 @@ public final class SourceSelectionModel: ObservableObject {
         automaticGeneration = generation
         func active() -> Bool { automatic && generation == automaticGeneration && !Task.isCancelled }
         if queue == nil {
+            preparationCount = 0
             // A cloud folder may contain an entire season with no requested episode.
             guard item.type != .cloudTorrent || sources.count == 1 else { showPicker(); return nil }
             var ready = Set<String>()
-            if sources.count > 1 && sources.contains(where: { $0.magnetURL != nil }) {
+            if sources.count > 1 && !sources.contains(where: { $0.isRealDebridCached }) && sources.contains(where: { $0.magnetURL != nil }) {
                 do { ready = try await manager.recentReadyHashes() }
                 catch RealDebridError.responseDecodingFailed { /* optional metadata */ }
                 catch {
@@ -117,13 +160,26 @@ public final class SourceSelectionModel: ObservableObject {
                 }
             }
             guard active() else { return nil }
-            queue = Array(StreamPreference.ordered(sources, episode: episode, readyHashes: ready).prefix(8))
+            let remaining = sources.filter { !tried.contains(key($0)) }
+            let target = episode
+            let hints = ready
+            let ranked = await Task.detached(priority: .userInitiated) {
+                StreamPreference.ordered(remaining, episode: target, readyHashes: hints)
+            }.value
+            guard active() else { return nil }
+            // Refused requests never reached a player. Permit more distinct choices
+            // while bounding total service traffic and actual preparations separately.
+            queue = Array(ranked.prefix(16))
         }
         while active(), let next = queue?.first {
             queue?.removeFirst()
             attempt += 1
             let stream = await resolveSource(next)
             guard active() else { return nil }
+            if !isRefused(next) {
+                preparationCount += 1
+                if preparationCount >= 8 { queue = [] }
+            }
             if let stream { return stream }
             guard canTryNext else { break }
         }
@@ -143,4 +199,25 @@ public final class SourceSelectionModel: ObservableObject {
         resolutionGeneration = UUID()
         resolvingSourceId = nil
     }
+}
+
+enum LocalVideoError: LocalizedError {
+    case unsupported, unreadable
+    var errorDescription: String? {
+        switch self {
+        case .unsupported: return "Choose a video file such as MP4, MOV or MKV."
+        case .unreadable: return "Download the video in Files, then open it again."
+        }
+    }
+}
+
+// The playback request retains this access until the player closes.
+private final class LocalVideoAccess {
+    let url: URL
+    let scoped: Bool
+    init(_ url: URL) {
+        self.url = url
+        scoped = url.startAccessingSecurityScopedResource()
+    }
+    deinit { if scoped { url.stopAccessingSecurityScopedResource() } }
 }

@@ -1,5 +1,11 @@
 # AetherMedia handoff
 
+## 0.4.5 (build 16) · Playback recovery
+
+The reported HTTP 451 and service code 35 occurred during addMagnet. Verified RealDebridClient.swift against the 0.3.7 release commit. Both Git blob IDs are 917ef6d142cb8f757b81b09678c65951524c0249. No ownership field is transmitted. Leave the request and account flow intact.
+
+Fix false 4K ranking from release names. Check downloaded cloud files for exact movie/year or show/episode matches during normal catalog discovery. Validate selected file identity again before playback. Keep Red Light's dedicated discovery scoped to its services. Suppress declined duplicates in this session. Keep a limit of eight non-refused choices and sixteen total candidates per batch, with Try remaining streams for further attempts. Files playback uses the same player and progress context. Verify checks, synthetic add refusal and recovery, existing playback flows, and a new archive. No live account access requested.
+
 ## 0.4.4 (build 15) · December 15, 2026
 
 The owner confirmed playback on 0.4.3. Keep its resolver, provider routing, manual picker and players. Rank the existing results for Play and Resume. Prefer already downloaded hashes and compatible HD MP4 files. Preserve the original source objects and retain manual selection as an override. Test automatic selection, failure recovery, exact episodes and relaunch before shipping. Base commit d4837f5afe64fc3970d358d591b6b6b13e56fc57.

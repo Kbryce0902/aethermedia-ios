@@ -89,6 +89,7 @@ private final class PlaybackFixtureProtocol: URLProtocol, @unchecked Sendable {
     }
 
     static let releases: [Release] = [
+        Release(key: "9", videoID: "tt9000001", name: "Fixture.Film.2020.2160p.Declined.mp4", asset: "blocked.mp4"),
         Release(key: "A", videoID: "tt9000001", name: "Fixture.Film.2020.2160p.mkv", asset: "controls.mkv"),
         Release(key: "B", videoID: "tt9000001", name: "Fixture.Film.2020.1080p.Finish.mp4", asset: "finish.mp4"),
         Release(key: "C", videoID: "tt9000002:1:1", name: "Fixture.Series.2020.S01E01.2160p.Unavailable", asset: "blocked.mkv"),
@@ -143,7 +144,8 @@ private final class PlaybackFixtureProtocol: URLProtocol, @unchecked Sendable {
         }
         if url.host == "api.real-debrid.com",
            request.value(forHTTPHeaderField: "Authorization") == "Bearer fixture-token" {
-            if path == "/rest/1.0/torrents" { return (200, Self.releases.map(\.torrent)) }
+            if path == "/rest/1.0/torrents" { return (200, Self.releases.filter { $0.key != "9" }.map(\.torrent)) }
+            if path == "/rest/1.0/torrents/addMagnet" { return (451, ["error": "file_unavailable", "error_code": 35]) }
             if path.hasPrefix("/rest/1.0/torrents/info/"), let release = Self.releases.first(where: { $0.key == url.lastPathComponent }) {
                 var info = release.torrent
                 info["files"] = [["id": 10, "path": "/" + release.filename, "bytes": 3_000, "selected": 1]]

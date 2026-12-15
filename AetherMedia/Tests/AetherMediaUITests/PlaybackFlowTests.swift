@@ -79,6 +79,18 @@ final class PlaybackFlowTests: XCTestCase {
         XCTAssertTrue(source("1080p.Next").waitForExistence(timeout: 8))
     }
 
+    func testDeclinedMagnetOffersAutomaticRecoveryFromPicker() {
+        startFresh()
+        openRedLight(title: "Fixture Film")
+        tap(app.buttons["choose-stream"])
+        tapSource("2160p.Declined")
+        let retry = app.buttons["Try remaining streams"]
+        XCTAssertTrue(retry.waitForExistence(timeout: 10))
+        XCTAssertFalse(source("2160p.Declined").exists)
+        tap(retry)
+        tap(app.buttons["Done"], timeout: 20)
+    }
+
     func testMP4StartsThroughRedLightAndFinishedMovieLeavesContinueWatching() {
         startFresh()
         openRedLight(title: "Fixture Film")

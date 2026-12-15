@@ -23,16 +23,21 @@ public enum VideoResolution: String, Codable, Sendable, Comparable {
     }
     
     public static func parse(from rawTitle: String) -> VideoResolution {
-        let lower = rawTitle.lowercased()
-        if lower.contains("2160p") || lower.contains("4k") || lower.contains("uhd") {
-            return .res4K
-        } else if lower.contains("1080p") || lower.contains("fhd") {
-            return .res1080p
-        } else if lower.contains("720p") || lower.contains("hd") {
-            return .res720p
-        } else if lower.contains("480p") {
-            return .res480p
+        // Release groups and tracker metadata can contain "4k" or "hd" inside a word.
+        // A stated pixel count wins over marketing labels such as UHD and HDR.
+        let tokens = rawTitle.lowercased().split { !$0.isLetter && !$0.isNumber }
+        for token in tokens {
+            switch token {
+            case "2160p", "2160i", "3840x2160", "4096x2160": return .res4K
+            case "1080p", "1080i", "1920x1080": return .res1080p
+            case "720p", "1280x720": return .res720p
+            case "480p", "720x480": return .res480p
+            default: continue
+            }
         }
+        if tokens.contains("4k") || tokens.contains("uhd") { return .res4K }
+        if tokens.contains("fhd") { return .res1080p }
+        if tokens.contains("hd") { return .res720p }
         return .unknown
     }
 }
@@ -118,7 +123,8 @@ public struct SourceStream: Identifiable, Codable, Sendable, Equatable, Hashable
         self.id = id
         self.title = title
         self.providerName = providerName
-        self.resolution = resolution ?? VideoResolution.parse(from: title)
+        let fileResolution = VideoResolution.parse(from: originalFileName.map { ($0 as NSString).lastPathComponent } ?? "")
+        self.resolution = resolution ?? (fileResolution == .unknown ? VideoResolution.parse(from: title) : fileResolution)
         self.quality = quality ?? ReleaseQuality.parse(from: title)
         self.codec = codec ?? SourceStream.detectCodec(from: title)
         self.audioCodec = audioCodec ?? SourceStream.detectAudio(from: title)

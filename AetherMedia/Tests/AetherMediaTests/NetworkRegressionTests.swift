@@ -34,6 +34,52 @@ final class NetworkRegressionTests: XCTestCase {
     private func unrestricted(_ link: String) -> [String: Any] {
         ["id": "play", "filename": "fixture.mp4", "filesize": 200, "link": link, "host": "real-debrid.com", "download": "https://fixture.invalid/video.mp4", "streamable": 1]
     }
+    func testDownloadedSeasonPlaysExactEpisodeWithoutAddingOrChangingFiles() async throws {
+        let counts = RequestCounts()
+        URLProtocolStub.configure { request in
+            var info = self.info(status: "downloaded")
+            info["filename"] = "Fixture.Show.S02.1080p"
+            info["files"] = [
+                ["id": 7, "path": "/Fixture.Show.S02E10.mp4", "bytes": 100, "selected": 1],
+                ["id": 42, "path": "/Fixture.Show.S02E01.mp4", "bytes": 200, "selected": 1]
+            ]
+            switch request.url!.path {
+            case "/rest/1.0/torrents": return .init([info])
+            case "/rest/1.0/torrents/info/TOR_RENT_ID": return .init(info)
+            case "/rest/1.0/unrestrict/link":
+                counts.increment("link")
+                XCTAssertEqual(self.form(request)["link"], "https://real-debrid.com/d/two")
+                return .init(self.unrestricted("https://real-debrid.com/d/two"))
+            default:
+                XCTFail("No magnet submission or selection mutation expected")
+                return .init([:], status: 400)
+            }
+        }
+        let rd = client()
+        let manager = ProviderManager(debridClient: rd, providers: [DebridCloudProvider(debridClient: rd)], preferences: nil)
+        let item = MediaItem(id: "fixture", title: "Fixture Show", releaseYear: 2012, type: .tvShow)
+        let ep = Episode(id: "ep", seasonNumber: 2, episodeNumber: 1, title: "First")
+        let sources = try await manager.discoverSources(for: item, episode: ep)
+        XCTAssertEqual(sources.count, 1)
+        let file = try XCTUnwrap(sources.first)
+        XCTAssertEqual(file.fileIndex, 42)
+        XCTAssertTrue(file.isRealDebridCached)
+        _ = try await manager.resolve(source: file)
+        XCTAssertEqual(counts.get("link"), 1)
+    }
+
+    func testCloudMatcherRejectsWrongTitleYearAndEpisode() {
+        let item = MediaItem(id: "fixture", title: "Fixture Show", releaseYear: 2012, type: .tvShow)
+        let ep = Episode(id: "ep", seasonNumber: 2, episodeNumber: 1, title: "First")
+        for bad in ["Fixture.Show.S02E10", "Fixture.Show.S01E01", "Fixture.Show.Other.S02E01",
+                    "Fixture.Show.2013.S02E01", "Fixture.Show.S02E01.sample.mp4", "Fixture.Show.S02E01-E03"] {
+            XCTAssertFalse(DebridCloudProvider.matches(bad, item: item, episode: ep, allowSeason: false), bad)
+        }
+        let film = MediaItem(id: "film", title: "Fixture Film", releaseYear: 2021)
+        XCTAssertTrue(DebridCloudProvider.matches("Fixture.Film.2021.mp4", item: film, episode: nil, allowSeason: false))
+        XCTAssertFalse(DebridCloudProvider.matches("Fixture.Film.2003.mp4", item: film, episode: nil, allowSeason: false))
+    }
+
     func testPaginationUsesQueryNotEncodedPath() async throws {
         URLProtocolStub.configure { request in
             XCTAssertEqual(request.url?.path, "/rest/1.0/torrents")
@@ -49,7 +95,7 @@ final class NetworkRegressionTests: XCTestCase {
     func testMagnetFormPreservesTrackersAndPlusSigns() async throws {
         let magnet = "magnet:?xt=urn:btih:\(testInfoHash)&dn=Name+Test&tr=https%3A%2F%2Ffixture.invalid%2Fa%3Fx%3D1%26y%3D2"
         URLProtocolStub.configure { request in
-            XCTAssertEqual(self.form(request)["magnet"], magnet)
+            XCTAssertEqual(self.form(request), ["magnet": magnet])
             return .init(["id": "NEW"])
         }
         let id = try await client().addMagnet(magnet)

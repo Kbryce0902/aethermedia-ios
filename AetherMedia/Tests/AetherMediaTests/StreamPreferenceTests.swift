@@ -6,6 +6,19 @@ final class StreamPreferenceTests: XCTestCase {
         SourceStream(id: name, title: name, providerName: "Fixture", seeds: seeds, infoHash: hash, originalFileName: name)
     }
 
+    func testResolutionDoesNotReadGroupNamesOrHDRAsPixelCounts() {
+        XCTAssertEqual(VideoResolution.parse(from: "Show.S02E01.web-dlrip.rus.eng.to4ka.avi"), .unknown)
+        XCTAssertEqual(VideoResolution.parse(from: "Show [HDTV 720p] [to4ka] [UHD]"), .res720p)
+        XCTAssertEqual(VideoResolution.parse(from: "Film.HDR.DTS-HD.MA.480p"), .res480p)
+        XCTAssertEqual(VideoResolution.parse(from: "Film.4K.WEB-DL"), .res4K)
+        XCTAssertEqual(SourceStream(title: "Season 4K", providerName: "Fixture", originalFileName: "Episode.720p.mp4").resolution, .res720p)
+    }
+
+    func testVerifiedCloudFileWinsOverFreshListing() {
+        let ready = SourceStream(title: "Show.720p.mkv", providerName: "Cloud", isRealDebridCached: true, cloudTorrentId: "fixture")
+        XCTAssertEqual(StreamPreference.ordered([file("Show.1080p.mp4"), ready], episode: nil).first, ready)
+    }
+
     func testHDMP4Before4KMKVOrSDAndUsesSeedCountToBreakTies() {
         let best = file("Film.1080p.x264.AAC.MP4", seeds: 10)
         let others = [file("Film.2160p.Remux.mkv", seeds: 300), file("Film.480p.mp4"),

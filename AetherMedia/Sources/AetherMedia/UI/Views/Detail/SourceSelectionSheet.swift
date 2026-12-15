@@ -1,5 +1,5 @@
 import SwiftUI
-import UIKit
+import UniformTypeIdentifiers
 
 /// Bottom sheet presenting discovered torrent streams, Real-Debrid cache state, and resolution progress
 @MainActor
@@ -11,6 +11,8 @@ public struct SourceSelectionSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var resolutionTask: Task<Void, Never>?
     @ObservedObject private var model: SourceSelectionModel
+    @State private var showingFiles = false
+    @State private var fileError: String?
     @State private var selectedFilter: SourceFilter = .all
 
     public enum SourceFilter: String, CaseIterable {
@@ -56,6 +58,13 @@ public struct SourceSelectionSheet: View {
                     }
                 }
             }
+            .fileImporter(isPresented: $showingFiles, allowedContentTypes: [.item]) { result in
+                do { onStreamResolved(try model.openLocal(result.get())) }
+                catch { fileError = error.localizedDescription }
+            }
+            .alert("Couldn’t open video", isPresented: Binding(get: { fileError != nil }, set: { if !$0 { fileError = nil } })) {
+                Button("OK") { fileError = nil }
+            } message: { Text(fileError ?? "") }
             .task {
                 if model.isLoading { await model.discoverSources() }
                 guard model.automatic, !Task.isCancelled else { return }
@@ -86,6 +95,12 @@ public struct SourceSelectionSheet: View {
                 .padding(.top, 16)
                 .padding(.bottom, 12)
 
+            Button { showingFiles = true } label: {
+                Label("Play from Files", systemImage: "folder")
+            }
+            .disabled(model.resolvingSourceId != nil)
+            .padding(.bottom, 12)
+
             // Quality Filter Pills
             filterBar
                 .padding(.bottom, 12)
@@ -110,7 +125,7 @@ public struct SourceSelectionSheet: View {
 
             // Sources List or Loading State
             if let failure = model.resolutionFailure {
-                resolutionFailureBanner(failure)
+                resolutionFailureBanner(failure).layoutPriority(1)
             }
             if let error = model.discoveryError {
                 ErrorStateBanner(message: error) {
@@ -177,17 +192,19 @@ public struct SourceSelectionSheet: View {
 
     // MARK: - Filtered List
 
+    private var availableSources: [SourceStream] { model.sources.filter { !model.isRefused($0) } }
+
     private var filteredSources: [SourceStream] {
         switch selectedFilter {
         case .all:
-            return model.sources
+            return availableSources
         case .cached:
-            return model.sources.filter { $0.isRealDebridCached }
+            return availableSources.filter { $0.isRealDebridCached }
         case .res4K:
-            return model.sources.filter { $0.resolution == .res4K }
+            return availableSources.filter { $0.resolution == .res4K }
         case .res1080p:
-            return model.sources.filter { $0.resolution == .res1080p }
-        case .redlight: return model.sources.filter { $0.providerId == "native.redlight" }
+            return availableSources.filter { $0.resolution == .res1080p }
+        case .redlight: return availableSources.filter { $0.providerId == "native.redlight" }
         }
     }
 
@@ -224,7 +241,7 @@ public struct SourceSelectionSheet: View {
 
                     HStack(spacing: 6) {
                         // Resolution Badge
-                        Text(source.resolution.rawValue)
+                        Text(source.resolution == .unknown ? "Unknown" : source.resolution.rawValue)
                             .font(.system(size: 10, weight: .bold))
                             .padding(.horizontal, 6)
                             .padding(.vertical, 2)
@@ -310,11 +327,11 @@ public struct SourceSelectionSheet: View {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 40))
                 .foregroundColor(.secondary)
-            Text("No streams found")
+            Text(model.sources.isEmpty ? "No streams found" : "No other matches")
                 .font(.headline)
             Button("Refresh Sources") { Task { await model.discoverSources() } }
                 .buttonStyle(.bordered)
-            Text("A newly imported magnet may need time to load its file list. You can also check your Real-Debrid cloud.")
+            Text("You can play a video you already have from Files.")
                 .font(.subheadline)
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
@@ -336,12 +353,19 @@ public struct SourceSelectionSheet: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 12) {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                Text(failure.message).font(.subheadline)
+                Text(failure.message).font(.subheadline).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
                 Button { model.dismissResolutionFailure() } label: { Image(systemName: "xmark") }
                     .accessibilityLabel("Dismiss playback error")
             }
-            Text("Other sources remain available below.").font(.footnote).foregroundStyle(.secondary)
+            if model.canContinue {
+                Button("Try remaining streams") {
+                    resolutionTask?.cancel()
+                    resolutionTask = Task {
+                        if let stream = await model.continuePlayback(), !Task.isCancelled { onStreamResolved(stream) }
+                    }
+                }.buttonStyle(.borderedProminent)
+            }
             if let details = failure.diagnosticDetails {
                 DisclosureGroup("Details") {
                     VStack(alignment: .leading, spacing: 8) {
@@ -352,18 +376,7 @@ public struct SourceSelectionSheet: View {
                     }.padding(.top, 6)
                 }.font(.footnote)
             }
-            if let source = model.sources.first(where: { $0.id == failure.sourceId }),
-               let hash = SourceStream.extractHash(from: source.infoHash) {
-                DisclosureGroup("Source identity") {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Compare this hash with the source Kodi plays to check the same release.")
-                            .font(.caption).foregroundStyle(.secondary)
-                        Text(hash).font(.caption.monospaced()).textSelection(.enabled)
-                        Button("Copy torrent hash") { UIPasteboard.general.string = hash }
-                            .font(.footnote)
-                    }.padding(.top, 6)
-                }.font(.footnote)
-            }
+
         }
         .padding(14)
         .liquidGlass(style: .card, cornerRadius: 14)
