@@ -1,0 +1,21 @@
+{
+  "version": "0.4.5",
+  "bundle_version": "16",
+  "bundle_identifier": "com.kellen.aethermedia",
+  "size_bytes": 20449305,
+  "sha256": "4af2ab6c16dec2b471af2ca188f2bcdae7ec82c6b875cd1bafe8804beb8835bd",
+  "cpu": "arm64",
+  "mach_o_platform": "iOS device",
+  "minimum_ios": "17.0",
+  "archive_crc": "passed",
+  "device_binary_validation": "passed",
+  "vlckit_framework_embedded": true,
+  "vlckit_device_arm64": true,
+  "vlckit_sha256": "456334664f2ed1964d563747d2c868169c2a6bf4fbb2e28ed1dfaba2e8bb34e9",
+  "third_party_notices_bundled": true,
+  "has_code_signature_load_command": false,
+  "has_embedded_profile": false,
+  "signing_status": "Unsigned. Requires a compatible iOS signer.",
+  "artifact_id": 16943279712,
+  "artifact_zip_sha256": "317110cb97fed83c234cd8ae5686bf63982cfda8f39746ec8794f15bc9234bf7"
+}

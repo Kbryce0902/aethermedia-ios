@@ -4,7 +4,11 @@
 
 The reported HTTP 451 and service code 35 occurred during addMagnet. Verified RealDebridClient.swift against the 0.3.7 release commit. Both Git blob IDs are 917ef6d142cb8f757b81b09678c65951524c0249. No ownership field is transmitted. Leave the request and account flow intact.
 
-Fix false 4K ranking from release names. Check downloaded cloud files for exact movie/year or show/episode matches during normal catalog discovery. Validate selected file identity again before playback. Keep Red Light's dedicated discovery scoped to its services. Suppress declined duplicates in this session. Keep a limit of eight non-refused choices and sixteen total candidates per batch, with Try remaining streams for further attempts. Files playback uses the same player and progress context. Verify checks, synthetic add refusal and recovery, existing playback flows, and a new archive. No live account access requested.
+Build 16 is complete. [Run 49675482693](https://github.com/Kbryce0902/aethermedia-ios/actions/runs/49675482693) built commit 007ed9ae748dc87bf6d3d706d701569e7b016e82 with Xcode 26.6. All 96 packaging checks passed. The portable suite passed 111 tests and skipped one. Hosted iOS passed 131 and skipped three. All five UI flows passed using controlled account responses and real media. One reproduced addMagnet HTTP 451 with code 35, confirmed the unavailable row disappeared and finished playback after Try remaining streams. A model test reached the ninth candidate after eight refusals.
+
+Normal catalog discovery checks for a unique ready cloud file. Red Light keeps its own discovery. The resolution parser now ignores 4K inside release group names. Automatic selection checks at most 16 candidates per batch with up to eight non-refused attempts. The picker excludes refused duplicates until closed. Play from Files can open a local video.
+
+Verified archive integrity, arm64 iPhone binaries, VLCKit, bundle identity and version. See [results](AetherMedia/verification/RESULTS.json). The live discovery check returned 128 public film results from four services. Live account playback and physical installation remain unverified. Update in place with the same signer and test Play on an existing episode. A service refusal on a specific file remains effective.
 
 ## 0.4.4 (build 15) · December 15, 2026
 

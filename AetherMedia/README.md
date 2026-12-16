@@ -1,6 +1,6 @@
 # AetherMedia
 
-Native SwiftUI app for iOS 17+, bundle `com.kellen.aethermedia`, version 0.4.4 (15).
+Native SwiftUI app for iOS 17+, bundle `com.kellen.aethermedia`, version 0.4.5 (16).
 
 ## Build and install
 
@@ -21,9 +21,9 @@ The output is `build/AetherMedia-unsigned.ipa`. Local packaging checks alone do 
 
 ## Providers and playback
 
-Play, Resume, episode taps and the featured Play action use automatic selection. Choose Stream opens the manual picker. The app checks the first 100 cloud entries for ready hash matches when there are multiple magnet results. The normal 0.4.3 resolver still performs its own file and account checks. Among comparable results, HD MP4/M4V takes priority, then resolution, codec compatibility, release quality and seed count. Provider labels are hints. The file and player determine actual support.
+Play, Resume, episode taps and the featured Play action use automatic selection. Choose Stream opens the manual picker. During normal catalog discovery, the cloud provider checks the first 250 entries and inspects up to five matching downloads for a unique file. When multiple results include magnets and none is marked ready, the ranker checks the first 100 cloud entries for downloaded hashes. The resolver still verifies file identity. Among comparable results, HD MP4/M4V takes priority, then resolution, codec compatibility, release quality and seed count. Provider labels are hints. The file and player determine actual support.
 
-A playback request tries at most eight distinct candidates. Startup failure before playback can advance to the next candidate using the original episode and resume position. A later interruption offers manual recovery. Search includes matching Real-Debrid cloud files when signed in with the cloud provider enabled. Use the Cloud filter to limit results to that provider.
+A batch tries at most 16 distinct candidates and counts up to eight attempts that did not return a file refusal. Use **Try remaining streams** when more candidates are available after a source failure. **Play from Files** accepts a readable local video. Startup failure before playback can advance to the next candidate using the original episode and resume position. A later interruption offers manual recovery. Search includes matching Real-Debrid cloud files when signed in with the cloud provider enabled. Use the Cloud filter to limit results to that provider.
 
 Cinemeta supplies metadata. Torrentio-style source discovery, Red Light native source services and optional AIOStreams, existing Debrid cloud files, and manual magnets are supported. The original Kodi Python add-ons and arbitrary provider packs do not run in this app.
 

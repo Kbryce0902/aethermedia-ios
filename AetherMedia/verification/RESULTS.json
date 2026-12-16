@@ -1,23 +1,23 @@
 {
-  "version": "0.4.4",
-  "build": "15",
-  "source_commit": "10d73a925c8c92da14f73f024efa093dd79ba1c5",
-  "github_run": "https://github.com/Kbryce0902/aethermedia-ios/actions/runs/49536077427",
-  "github_job": 152512583308,
-  "toolchain": "Xcode 16.4 / Swift 6.1.2",
+  "version": "0.4.5",
+  "build": "16",
+  "source_commit": "007ed9ae748dc87bf6d3d706d701569e7b016e82",
+  "github_run": "https://github.com/Kbryce0902/aethermedia-ios/actions/runs/49675482693",
+  "github_job": 153010614321,
+  "toolchain": "Xcode 26.6 / Swift 6.3.3",
   "offline_packaging_checks": 96,
   "core": {
-    "passed": 107,
+    "passed": 111,
     "skipped_opt_in": 1,
     "failures": 0
   },
   "hosted_ios": {
-    "passed": 124,
+    "passed": 131,
     "skipped_opt_in": 3,
     "failures": 0
   },
   "ui_ios": {
-    "passed": 4,
+    "passed": 5,
     "failures": 0,
     "uses_fixture_metadata_and_debrid_responses": true,
     "plays_real_media_over_http": true,
@@ -25,17 +25,18 @@
       "Automatic episode playback past a failed MKV startup without tapping a source",
       "Completion, relaunch and manual selection of the next season episode",
       "Automatic 1080p MP4 selection over 4K MKV, completion and removal from Continue Watching",
-      "Manual Red Light selection, MKV error recovery and controls, then automatic resume after relaunch"
+      "Manual Red Light selection, MKV error recovery and controls, then automatic resume after relaunch",
+      "Simulated addMagnet HTTP 451 and code 35, declined listing removed, Try remaining streams led to playback completion"
     ]
   },
-  "public_discovery": "redlight-public-source-49536077427.json",
+  "public_discovery": "redlight-public-source-49675482693.json",
   "public_film": "128 accepted results for Big Buck Bunny from four of seven services. Discovery only.",
   "device_package": {
-    "version": "0.4.4",
-    "bundle_version": "15",
+    "version": "0.4.5",
+    "bundle_version": "16",
     "bundle_identifier": "com.kellen.aethermedia",
-    "size_bytes": 20416487,
-    "sha256": "b5964d33aaed3e7f7bbd8d38047262b90930b7175ad0439b10742f0ec059616f",
+    "size_bytes": 20449305,
+    "sha256": "4af2ab6c16dec2b471af2ca188f2bcdae7ec82c6b875cd1bafe8804beb8835bd",
     "cpu": "arm64",
     "mach_o_platform": "iOS device",
     "minimum_ios": "17.0",
@@ -48,12 +49,12 @@
     "has_code_signature_load_command": false,
     "has_embedded_profile": false,
     "signing_status": "Unsigned. Requires a compatible iOS signer.",
-    "artifact_id": 16878134448,
-    "artifact_zip_sha256": "952a72dc177fa9c40764ddf5c471477b9e9e2f9dcb66cc70f1be1395aa9e381c"
+    "artifact_id": 16943279712,
+    "artifact_zip_sha256": "317110cb97fed83c234cd8ae5686bf63982cfda8f39746ec8794f15bc9234bf7"
   },
   "vlckit_binary_matches_037": true,
   "unverified": [
-    "Live account resolution in 0.4.4",
+    "Live account resolution in 0.4.5",
     "Original reported sources on the physical iPhone",
     "Signer update in place and existing data on device",
     "PiP, AirPlay and hardware-specific formats"

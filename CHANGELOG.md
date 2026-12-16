@@ -1,3 +1,10 @@
+# AetherMedia 0.4.5 · build 16
+
+- Skip duplicate listings of a refused file during the current selection. Allow the automatic queue to continue past eight refusals and offer **Try remaining streams** for further choices.
+- Prefer an exact downloaded cloud match in regular catalog discovery. Check the title and year or requested episode. Keep Red Light discovery scoped to its own sources.
+- Correct false 4K labels from release group names. Add **Play from Files** to the picker.
+- Keep the same Real-Debrid client as 0.3.7. The service still controls availability for each file.
+
 # AetherMedia 0.4.4 · build 15
 
 - Play, Resume, featured Play and episode taps now pick a stream. Choose Stream keeps the working manual path available.
