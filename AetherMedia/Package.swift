@@ -8,7 +8,7 @@ let package = Package(
     platforms: [.macOS(.v14), .iOS(.v17)],
     products: [.library(name: "AetherMedia", targets: ["AetherMedia"])],
     targets: [
-        .target(name: "AetherMedia", path: "Sources/AetherMedia", exclude: ["App", "UI", "Services/Playback/PlaybackEngine.swift", "Services/Playback/ExtendedPlaybackController.swift", "Core/Persistence/KeychainExport.swift"]),
+        .target(name: "AetherMedia", path: "Sources/AetherMedia", exclude: ["App", "UI", "Services/Playback/PlaybackEngine.swift", "Services/Playback/ExtendedPlaybackController.swift", "Services/Playback/CastDiscovery.swift", "Core/Persistence/KeychainExport.swift"]),
         .testTarget(name: "AetherMediaTests", dependencies: ["AetherMedia"], path: "Tests/AetherMediaTests", exclude: ["PlaybackEngineTests.swift", "ExtendedPlaybackTests.swift", "SourceSelectionTests.swift", "Fixtures"])
     ]
 )

@@ -30,6 +30,8 @@ for folder in ['Sources','Tests']:
 info=plistlib.loads((ROOT/'Resources/Info.plist').read_bytes())
 check(info.get('CFBundlePackageType')=='APPL','application Info.plist is valid')
 check('audio' in info.get('UIBackgroundModes',[]),'background playback capability is configured')
+check('_googlecast._tcp' in info.get('NSBonjourServices',[]) and bool(info.get('NSLocalNetworkUsageDescription')), 'Google Cast Bonjour permission is configured')
+check('SWIFT_OBJC_BRIDGING_HEADER' in project and 'Sources/Bridges/AetherPiPSurface.m' in project, 'the VLC PiP bridge is compiled in the app')
 check('NSAppTransportSecurity' not in info,'no blanket insecure transport exception')
 for path in (ROOT/'Resources/Assets.xcassets').rglob('Contents.json'):
     content=json.loads(path.read_text())

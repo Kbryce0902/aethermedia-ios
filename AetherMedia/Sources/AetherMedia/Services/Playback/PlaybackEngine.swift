@@ -2,6 +2,7 @@ import AVFoundation
 import Combine
 import Foundation
 import UIKit
+import VLCKit
 
 public enum PlaybackState: Sendable, Equatable {
     case idle, loading, playing, paused, buffering, completed
@@ -21,6 +22,11 @@ public final class PlaybackEngine: NSObject, ObservableObject {
     @Published public private(set) var extendedController: ExtendedPlaybackController?
     @Published public private(set) var activeEngine: PlayerEngineType = .avPlayer
     @Published public private(set) var state: PlaybackState = .idle
+    @Published public private(set) var castDeviceName: String?
+    @Published public private(set) var castMessage: String?
+    private var localEngineBeforeCast: PlayerEngineType?
+    private var castStartPosition: Double?
+    private var castFirstTime: Double?
     public private(set) var currentStream: PlayableStream?
     public private(set) var currentMediaItem: MediaItem?
     public private(set) var currentEpisode: Episode?
@@ -127,11 +133,14 @@ public final class PlaybackEngine: NSObject, ObservableObject {
     }
 
     private func startNativePlayer(stream: PlayableStream, resumeSeconds: Double?) {
+        activeEngine = .avPlayer
         nativeResume = resumeSeconds
         wantsNativePlayback = true
         let item = AVPlayerItem(url: stream.streamURL)
         let native = AVPlayer(playerItem: item)
         native.automaticallyWaitsToMinimizeStalling = true
+        native.allowsExternalPlayback = true
+        native.usesExternalPlaybackWhileExternalScreenIsActive = true
         // AVPlayer may start audio even when it cannot decode the video track.
         native.isMuted = true
         player = native
@@ -214,20 +223,24 @@ public final class PlaybackEngine: NSObject, ObservableObject {
         resetWatchdogClock()
     }
 
-    private func startExtendedPlayer(stream: PlayableStream, resumeSeconds: Double?) {
+    private func startExtendedPlayer(stream: PlayableStream, resumeSeconds: Double?, preparedController: ExtendedPlaybackController? = nil) {
         activeEngine = .vlcKit
         firstUnconfirmedTime = nil
         extendedVideoStarted = false
         setState(.loading)
-        let controller = ExtendedPlaybackController(stream: stream, resumeSeconds: resumeSeconds)
+        let controller = preparedController ?? ExtendedPlaybackController(stream: stream, resumeSeconds: resumeSeconds)
         controller.onStateChange = { [weak self, weak controller] value in
             guard let self, let controller, self.extendedController === controller, !self.state.isTerminal else { return }
             switch value {
             case .completed:
-                if self.extendedVideoStarted { self.finishPlayback() }
+                if controller.isCasting && !self.extendedVideoStarted {
+                    self.returnToLocal(message: "The Cast receiver did not start. Playback has returned to this iPhone.")
+                } else if self.extendedVideoStarted { self.finishPlayback() }
                 else { self.failPlayback("This stream ended without video. Try another source.") }
             case .failed(let message):
-                self.failPlayback(message)
+                if controller.isCasting {
+                    self.returnToLocal(message: "Casting could not continue. Playback has returned to this iPhone.")
+                } else { self.failPlayback(message) }
             default:
                 self.setState(value)
                 if value == .paused { self.recordProgress(force: true) }
@@ -235,9 +248,22 @@ public final class PlaybackEngine: NSObject, ObservableObject {
         }
         controller.onTimeUpdate = { [weak self, weak controller] current, duration in
             guard let self, let controller, self.extendedController === controller else { return }
-            let output = controller.hasVideoOutput
+            // A Cast stream deliberately has no on-device video output. Only
+            // a receiver-driven advancing timeline after resume can confirm
+            // session activity; don't treat selecting a renderer as playback.
+            let output: Bool
+            if controller.isCasting {
+                if !self.extendedVideoStarted {
+                    if let first = self.castFirstTime, current > first + 0.5 {
+                        self.extendedVideoStarted = true
+                    } else if current < (self.castFirstTime ?? .infinity) {
+                        self.castFirstTime = current
+                    }
+                }
+                output = self.extendedVideoStarted
+            } else { output = controller.hasVideoOutput }
             if output { self.extendedVideoStarted = true }
-            else if !self.extendedVideoStarted && self.clockAdvancedWithoutVideo(current) {
+            else if !controller.isCasting && !self.extendedVideoStarted && self.clockAdvancedWithoutVideo(current) {
                 self.failPlayback("This stream played audio without video. Try another source.")
                 return
             }
@@ -246,6 +272,72 @@ public final class PlaybackEngine: NSObject, ObservableObject {
         extendedController = controller
         controller.play()
     }
+
+    /// Transfer the already resolved, playing stream to a selected video renderer.
+    /// Configuring a receiver never requests another torrent or changes cloud state.
+    func startCasting(to renderer: VLCRendererItem) {
+        guard let stream = currentStream, !state.isTerminal, castDeviceName == nil else { return }
+        guard renderer.type.lowercased() == "chromecast", (renderer.flags & 2) != 0 else {
+            castMessage = "This receiver does not support video."
+            return
+        }
+        guard !stream.isExpired else {
+            castMessage = "This link expired. Reopen the video before casting."
+            return
+        }
+        guard hasPresentedMedia else {
+            castMessage = "Wait until the video starts before casting."
+            return
+        }
+        guard extendedController?.pipActive != true else {
+            castMessage = "Close picture in picture before casting."
+            return
+        }
+        captureNativeProgress(force: true)
+        let position = sample?.position ?? requestedStart ?? 0
+        let previous = activeEngine
+        let prepared = ExtendedPlaybackController(stream: stream, resumeSeconds: position, renderer: renderer)
+        guard prepared.rendererConfigured else {
+            prepared.stop()
+            castMessage = "This Cast receiver could not be configured. Your video is still playing locally."
+            return
+        }
+        recordProgress(force: true)
+        localEngineBeforeCast = previous
+        castStartPosition = position
+        castFirstTime = nil
+        castMessage = nil
+        castDeviceName = renderer.name
+        stopNativePlayer()
+        extendedController?.stop()
+        extendedController = nil
+        startExtendedPlayer(stream: stream, resumeSeconds: position, preparedController: prepared)
+        resetWatchdogClock()
+    }
+
+    func stopCasting() { returnToLocal(message: nil) }
+
+    private func returnToLocal(message: String?) {
+        guard let stream = currentStream, castDeviceName != nil else { return }
+        let position = sample?.position ?? castStartPosition ?? requestedStart
+        let previous = localEngineBeforeCast
+        recordProgress(force: true)
+        extendedController?.stop()
+        extendedController = nil
+        castDeviceName = nil
+        castStartPosition = nil
+        castFirstTime = nil
+        localEngineBeforeCast = nil
+        castMessage = message
+        requestedStart = position
+        setState(.loading)
+        activateAudioSession()
+        if previous == .vlcKit { startExtendedPlayer(stream: stream, resumeSeconds: position) }
+        else { startNativePlayer(stream: stream, resumeSeconds: position) }
+        resetWatchdogClock()
+    }
+
+    func clearCastMessage() { castMessage = nil }
 
     private func startWatchdog() {
         resetWatchdogClock()
@@ -264,12 +356,16 @@ public final class PlaybackEngine: NSObject, ObservableObject {
     }
 
     private func checkPlaybackActivity() {
-        if state == .paused {
+        if state == .paused && (castDeviceName == nil || extendedVideoStarted) {
             lastMotionAt = .now
             return
         }
-        guard Date().timeIntervalSince(lastMotionAt) >= stallTimeout else { return }
-        if player != nil {
+        // Remote discovery/transcode/connection may need longer than local playback.
+        let limit = castDeviceName == nil ? stallTimeout : max(45, stallTimeout)
+        guard Date().timeIntervalSince(lastMotionAt) >= limit else { return }
+        if castDeviceName != nil {
+            returnToLocal(message: "The Cast receiver stopped responding. Playback has returned to this iPhone.")
+        } else if player != nil {
             fallbackToVideoLAN()
         } else if extendedController?.isRestoringPosition == true {
             failPlayback("This source did not open a seekable timeline for your saved position.")
@@ -482,6 +578,11 @@ public final class PlaybackEngine: NSObject, ObservableObject {
         extendedController = nil
         stopNativePlayer()
         activeEngine = .avPlayer
+        castDeviceName = nil
+        castMessage = nil
+        localEngineBeforeCast = nil
+        castFirstTime = nil
+        castStartPosition = nil
         currentStream = nil
         currentMediaItem = nil
         currentEpisode = nil

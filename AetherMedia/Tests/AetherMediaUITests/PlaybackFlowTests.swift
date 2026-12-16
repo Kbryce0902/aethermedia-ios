@@ -122,6 +122,30 @@ final class PlaybackFlowTests: XCTestCase {
         XCTAssertFalse(app.buttons["continue-tt9000001"].exists)
     }
 
+    func testOutputControlsAvailableFromNativeAndExtendedPlayers() {
+        app.launchEnvironment["AETHERMEDIA_CAST_FLOW"] = "1"
+        startFresh()
+        openRedLight(title: "Fixture Film")
+        tap(app.buttons["find-streams"])
+        // The long MP4 remains native while the output picker is presented and dismissed.
+        tap(app.buttons["cast-button"])
+        XCTAssertTrue(app.navigationBars["Cast to TV"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["Chromecast & Google TV"].exists)
+        XCTAssertTrue(app.staticTexts["AirPlay"].exists)
+        tap(app.navigationBars["Cast to TV"].buttons["Done"])
+        tap(app.buttons["close-player"])
+        tap(app.buttons["choose-stream"])
+        tapSource("2160p.mkv")
+        waitForClock { $0 >= 1 }
+        XCTAssertTrue(app.buttons["extended-pip"].exists)
+        tap(app.buttons["cast-button"])
+        XCTAssertTrue(app.navigationBars["Cast to TV"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["AirPlay screen mirroring"].exists)
+        tap(app.navigationBars["Cast to TV"].buttons["Done"])
+        waitForClock { $0 >= 2 }
+        tap(app.buttons["close-player"])
+    }
+
     private func openRedLight(title: String) {
         tap(app.buttons["open-red-light"])
         let item = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch

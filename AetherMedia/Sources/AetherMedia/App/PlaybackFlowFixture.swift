@@ -92,7 +92,8 @@ private final class PlaybackFixtureProtocol: URLProtocol, @unchecked Sendable {
         Release(key: "9", videoID: "tt9000001", name: "Fixture.Film.2020.2160p.Declined.mp4", asset: "blocked.mp4"),
         Release(key: "A", videoID: "tt9000001", name: "Fixture.Film.2020.2160p.mkv", asset: "controls.mkv"),
         Release(key: "B", videoID: "tt9000001", name: "Fixture.Film.2020.1080p.Finish.mp4", asset:
-            ProcessInfo.processInfo.environment["AETHERMEDIA_AUDIO_ONLY"] == "1" ? "audio-only.mp4" : "finish.mp4"),
+            ProcessInfo.processInfo.environment["AETHERMEDIA_AUDIO_ONLY"] == "1" ? "audio-only.mp4" :
+                (ProcessInfo.processInfo.environment["AETHERMEDIA_CAST_FLOW"] == "1" ? "controls.mp4" : "finish.mp4")),
         Release(key: "C", videoID: "tt9000002:1:1", name: "Fixture.Series.2020.S01E01.2160p.Unavailable", asset: "blocked.mkv"),
         Release(key: "D", videoID: "tt9000002:1:1", name: "Fixture.Series.2020.S01E01.1080p.Controls", asset: "controls.mkv"),
         Release(key: "E", videoID: "tt9000002:1:1", name: "Fixture.Series.2020.S01E01.720p.Finish", asset: "mkv-aac.mkv"),

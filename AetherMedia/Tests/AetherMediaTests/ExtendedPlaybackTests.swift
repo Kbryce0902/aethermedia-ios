@@ -17,6 +17,9 @@ final class ExtendedPlaybackTests: XCTestCase {
         engine.loadAndPlay(stream:PlayableStream(streamURL:url,title:fixture,filename:fixture+".mkv"),mediaItem:MediaItem(id:fixture,title:fixture))
         XCTAssertEqual(engine.activeEngine,.vlcKit)
         let extended = try XCTUnwrap(engine.extendedController)
+        let pipProtocol = try XCTUnwrap(NSProtocolFromString("VLCPictureInPictureDrawable"))
+        XCTAssertTrue(extended.videoView.conforms(to: pipProtocol), "The actual VLC drawable must implement picture in picture.")
+        XCTAssertFalse(extended.isCasting)
         extended.videoView.frame=CGRect(x:0,y:0,width:320,height:180)
         host.view.addSubview(extended.videoView)
         var didDecode=false

@@ -22,6 +22,11 @@ struct ExtendedVideoPlayer: View {
 
             if showControls {
                 VStack {
+                    if controller.isCasting {
+                        Label("Casting to TV", systemImage: "tv.fill")
+                            .font(.headline).padding(.top, 72)
+                            .accessibilityIdentifier("cast-active")
+                    }
                     Spacer()
                     transport
                     Spacer()
@@ -88,6 +93,15 @@ struct ExtendedVideoPlayer: View {
                     .monospacedDigit()
                     .accessibilityIdentifier("extended-playback-time")
                 Spacer()
+                if !controller.isCasting {
+                    Button { controller.togglePiP() } label: {
+                        Image(systemName: controller.pipActive ? "pip.exit" : "pip.enter")
+                            .frame(minWidth: 36, minHeight: 36)
+                    }
+                    .disabled(!controller.pipAvailable)
+                    .accessibilityLabel(controller.pipActive ? "Exit picture in picture" : "Picture in picture")
+                    .accessibilityIdentifier("extended-pip")
+                }
                 if !controller.audioTracks.isEmpty { audioMenu }
                 if !controller.subtitleTracks.isEmpty { subtitleMenu }
             }

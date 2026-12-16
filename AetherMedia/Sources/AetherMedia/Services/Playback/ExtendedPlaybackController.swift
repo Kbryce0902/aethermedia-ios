@@ -1,3 +1,4 @@
+import AVKit
 import Combine
 import Foundation
 import UIKit
@@ -22,6 +23,11 @@ public final class ExtendedPlaybackController: NSObject, ObservableObject, VLCMe
     @Published public private(set) var controlMessage: String?
     @Published public private(set) var audioTracks: [PlaybackTrack] = []
     @Published public private(set) var subtitleTracks: [PlaybackTrack] = []
+    @Published public private(set) var pipAvailable = false
+    @Published public private(set) var pipActive = false
+    public private(set) var rendererConfigured = false
+    public let renderer: VLCRendererItem?
+    public var isCasting: Bool { renderer != nil && rendererConfigured }
 
     public var onStateChange: ((PlaybackState) -> Void)?
     public var onTimeUpdate: ((Double, Double) -> Void)?
@@ -41,11 +47,21 @@ public final class ExtendedPlaybackController: NSObject, ObservableObject, VLCMe
     public var hasVideoOutput: Bool { player.hasVideoOut }
     var isRestoringPosition: Bool { resumeSeconds != nil || wasRestoring }
 
-    public init(stream: PlayableStream, resumeSeconds: Double? = nil) {
+    public init(stream: PlayableStream, resumeSeconds: Double? = nil, renderer: VLCRendererItem? = nil) {
+        self.renderer = renderer
         self.resumeSeconds = resumeSeconds.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
         super.init()
         surface.backgroundColor = .black
         surface.clipsToBounds = true
+        surface.mediaPlayer = player
+        surface.onPiPReady = { [weak self] ready in
+            Task { @MainActor in self?.pipAvailable = ready && AVPictureInPictureController.isPictureInPictureSupported() }
+        }
+        surface.onPiPState = { [weak self] active in
+            Task { @MainActor in self?.pipActive = active }
+        }
+        surface.onPiPPlay = { [weak self] in Task { @MainActor in self?.play() } }
+        surface.onPiPPause = { [weak self] in Task { @MainActor in self?.pause() } }
         surface.onLayoutInWindow = { [weak self] in self?.startWhenAttached() }
         player.timeChangeUpdateInterval = 0.15
         player.minimalTimePeriod = 100_000
@@ -53,6 +69,9 @@ public final class ExtendedPlaybackController: NSObject, ObservableObject, VLCMe
         if let media = VLCMedia(url: stream.streamURL) {
             media.addOption(":network-caching=1500")
             player.media = media
+        }
+        if let renderer {
+            rendererConfigured = player.setRendererItem(renderer)
         }
     }
 
@@ -68,13 +87,13 @@ public final class ExtendedPlaybackController: NSObject, ObservableObject, VLCMe
 
     private func startWhenAttached() {
         guard wantsPlayback, !started, !stopped, !state.isTerminal,
-              surface.window != nil, !surface.bounds.isEmpty else { return }
+              (isCasting || (surface.window != nil && !surface.bounds.isEmpty)) else { return }
         guard player.media != nil else {
             setState(.failed("VideoLAN could not open the stream URL."))
             return
         }
         started = true
-        player.drawable = surface
+        if !isCasting { player.drawable = surface }
         player.play()
     }
 
@@ -88,6 +107,11 @@ public final class ExtendedPlaybackController: NSObject, ObservableObject, VLCMe
         if started { player.pause() }
         setState(.paused)
         updateTimeline()
+    }
+
+    public func togglePiP() {
+        guard !stopped, !isCasting, pipAvailable else { return }
+        if pipActive { surface.stopPiP() } else { surface.startPiP() }
     }
 
     public func togglePlayPause() {
@@ -138,6 +162,9 @@ public final class ExtendedPlaybackController: NSObject, ObservableObject, VLCMe
         guard !stopped else { return }
         stopped = true
         seekTask?.cancel()
+        surface.detachPiP()
+        pipAvailable = false
+        pipActive = false
         player.delegate = nil
         player.stop()
         player.drawable = nil
@@ -149,6 +176,7 @@ public final class ExtendedPlaybackController: NSObject, ObservableObject, VLCMe
     private func setState(_ value: PlaybackState) {
         guard !stopped, !state.isTerminal, state != value else { return }
         state = value
+        surface.invalidatePiP()
         onStateChange?(value)
     }
 
@@ -165,7 +193,7 @@ public final class ExtendedPlaybackController: NSObject, ObservableObject, VLCMe
             durationSeconds = length / 1_000
         }
         let seekable = durationSeconds > 0 && player.isSeekable
-        if seekable != canSeek { canSeek = seekable }
+        if seekable != canSeek { canSeek = seekable; surface.invalidatePiP() }
 
         if let resumeSeconds, didPlay, canSeek {
             self.resumeSeconds = nil
@@ -215,6 +243,7 @@ public final class ExtendedPlaybackController: NSObject, ObservableObject, VLCMe
         Task { @MainActor [weak self] in
             guard let self, !self.stopped, !self.state.isTerminal, length > 0 else { return }
             self.durationSeconds = Double(length) / 1_000
+            self.surface.invalidatePiP()
             self.updateTimeline()
         }
     }
@@ -270,7 +299,7 @@ public final class ExtendedPlaybackController: NSObject, ObservableObject, VLCMe
 }
 
 @MainActor
-private final class VLCVideoSurface: UIView {
+private final class VLCVideoSurface: AetherPiPSurface {
     var onLayoutInWindow: (() -> Void)?
 
     override func didMoveToWindow() {

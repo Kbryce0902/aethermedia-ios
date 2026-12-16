@@ -17,11 +17,16 @@ def ref(key): return Ref(key)
 objects={}
 def add(key, isa, **values): objects[ident(key)]={'isa':isa, **values}; return ref(key)
 appfiles = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT/'Sources').rglob('*.swift'))
+bridge_sources = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT/'Sources/Bridges').glob('*.m'))
+bridge_headers = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT/'Sources/Bridges').glob('*.h'))
+appfiles += bridge_sources
 testfiles = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT/'Tests/AetherMediaTests').rglob('*.swift'))
 uitestfiles = sorted(p.relative_to(ROOT).as_posix() for p in (ROOT/'Tests/AetherMediaUITests').rglob('*.swift'))
 for path in appfiles+testfiles+uitestfiles:
-    add('file:'+path,'PBXFileReference',lastKnownFileType='sourcecode.swift',name=Path(path).name,path=path,sourceTree='SOURCE_ROOT')
+    add('file:'+path,'PBXFileReference',lastKnownFileType='sourcecode.c.objc' if path.endswith('.m') else 'sourcecode.swift',name=Path(path).name,path=path,sourceTree='SOURCE_ROOT')
     add('build:'+path,'PBXBuildFile',fileRef=ref('file:'+path))
+for path in bridge_headers:
+    add('file:'+path,'PBXFileReference',lastKnownFileType='sourcecode.c.h',name=Path(path).name,path=path,sourceTree='SOURCE_ROOT')
 add('assets','PBXFileReference',lastKnownFileType='folder.assetcatalog',path='Resources/Assets.xcassets',sourceTree='SOURCE_ROOT')
 add('info','PBXFileReference',lastKnownFileType='text.plist.xml',path='Resources/Info.plist',sourceTree='SOURCE_ROOT')
 add('assetbuild','PBXBuildFile',fileRef=ref('assets'))
@@ -30,14 +35,15 @@ for name in ['app','test']:
     add(name+'vlc','XCSwiftPackageProductDependency',package=ref('vlcpackage'),productName='VLCKit')
     add(name+'vlcbuild','PBXBuildFile',productRef=ref(name+'vlc'))
 extra_resources=['Resources/ThirdPartyNotices.txt']
-fixture_files=sorted(p.relative_to(ROOT).as_posix() for p in (ROOT/'Tests/AetherMediaTests/Fixtures').glob('*') if p.is_file())
+# audio-only.mp4 is served by the loopback UI test server only.
+fixture_files=sorted(p.relative_to(ROOT).as_posix() for p in (ROOT/'Tests/AetherMediaTests/Fixtures').glob('*') if p.is_file() and p.name != 'audio-only.mp4')
 for path in extra_resources+fixture_files:
     add('file:'+path,'PBXFileReference',lastKnownFileType='text' if path.endswith('.txt') else 'file',path=path,sourceTree='SOURCE_ROOT')
     add('build:'+path,'PBXBuildFile',fileRef=ref('file:'+path))
 add('appproduct','PBXFileReference',explicitFileType='wrapper.application',includeInIndex='0',path='AetherMedia.app',sourceTree='BUILT_PRODUCTS_DIR')
 add('uitestproduct','PBXFileReference',explicitFileType='wrapper.cfbundle',includeInIndex='0',path='AetherMediaUITests.xctest',sourceTree='BUILT_PRODUCTS_DIR')
 add('testproduct','PBXFileReference',explicitFileType='wrapper.cfbundle',includeInIndex='0',path='AetherMediaTests.xctest',sourceTree='BUILT_PRODUCTS_DIR')
-add('appgroup','PBXGroup',children=[ref('file:'+p) for p in appfiles],name='Sources',sourceTree='<group>')
+add('appgroup','PBXGroup',children=[ref('file:'+p) for p in appfiles+bridge_headers],name='Sources',sourceTree='<group>')
 add('testgroup','PBXGroup',children=[ref('file:'+p) for p in testfiles+uitestfiles],name='Tests',sourceTree='<group>')
 add('resourcegroup','PBXGroup',children=[ref('assets'),ref('info')]+[ref('file:'+p) for p in extra_resources],name='Resources',sourceTree='<group>')
 add('products','PBXGroup',children=[ref('appproduct'),ref('testproduct'),ref('uitestproduct')],name='Products',sourceTree='<group>')
@@ -66,11 +72,11 @@ for configuration in ['Debug','Release']:
     add('project'+configuration,'XCBuildConfiguration',buildSettings=settings,name=configuration)
     common={'PRODUCT_NAME':'$(TARGET_NAME)','TARGETED_DEVICE_FAMILY':'1',
             'SUPPORTED_PLATFORMS':'iphoneos iphonesimulator','SUPPORTS_MACCATALYST':'NO',
-            'ENABLE_DEBUG_DYLIB':'NO','CODE_SIGN_STYLE':'Automatic','DEVELOPMENT_TEAM':'','CURRENT_PROJECT_VERSION':'16','MARKETING_VERSION':'0.4.5',
+            'ENABLE_DEBUG_DYLIB':'NO','CODE_SIGN_STYLE':'Automatic','DEVELOPMENT_TEAM':'','CURRENT_PROJECT_VERSION':'18','MARKETING_VERSION':'0.4.7',
             'LD_RUNPATH_SEARCH_PATHS':['$(inherited)','@executable_path/Frameworks']}
     add('app'+configuration,'XCBuildConfiguration',buildSettings={**common,
         'PRODUCT_BUNDLE_IDENTIFIER':'com.kellen.aethermedia','GENERATE_INFOPLIST_FILE':'NO',
-        'INFOPLIST_FILE':'Resources/Info.plist','ASSETCATALOG_COMPILER_APPICON_NAME':'AppIcon',
+        'INFOPLIST_FILE':'Resources/Info.plist','SWIFT_OBJC_BRIDGING_HEADER':'Sources/Bridges/AetherMedia-Bridging-Header.h','ASSETCATALOG_COMPILER_APPICON_NAME':'AppIcon',
         'ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME':'AccentColor'},name=configuration)
     add('test'+configuration,'XCBuildConfiguration',buildSettings={**common,
         'PRODUCT_BUNDLE_IDENTIFIER':'com.kellen.aethermedia.tests','GENERATE_INFOPLIST_FILE':'YES',
