@@ -91,6 +91,25 @@ final class PlaybackFlowTests: XCTestCase {
         tap(app.buttons["Done"], timeout: 20)
     }
 
+    func testAudioOnlyMP4AdvancesToVideoInsteadOfFinishingOrRecordingFalseProgress() {
+        app.launchEnvironment["AETHERMEDIA_AUDIO_ONLY"] = "1"
+        startFresh()
+        openRedLight(title: "Fixture Film")
+        tap(app.buttons["find-streams"])
+        // The first file is 12 seconds of AAC in MP4. Only the second file
+        // has the long MKV timeline. Wait for the replacement to actually run.
+        let replacement = XCTNSPredicateExpectation(predicate: NSPredicate { [weak self] _, _ in
+            guard let self, let elapsed = self.playbackSeconds(), elapsed >= 1 else { return false }
+            let label = self.app.staticTexts["extended-playback-time"].label
+            let duration = label.components(separatedBy: " / ").last ?? ""
+            let parts = duration.split(separator: ":").compactMap { Int($0) }
+            return parts.count == 2 && parts[0] * 60 + parts[1] > 30
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [replacement], timeout: 40), .completed)
+        XCTAssertFalse(app.buttons["Done"].exists)
+        tap(app.buttons["close-player"])
+    }
+
     func testMP4StartsThroughRedLightAndFinishedMovieLeavesContinueWatching() {
         startFresh()
         openRedLight(title: "Fixture Film")

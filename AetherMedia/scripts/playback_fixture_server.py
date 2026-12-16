@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 
 FIXTURES = Path(__file__).resolve().parents[1] / "Tests" / "AetherMediaTests" / "Fixtures"
-MEDIA = {"controls.mp4", "controls.mkv", "finish.mp4", "mkv-aac.mkv"}
+MEDIA = {"audio-only.mp4", "controls.mp4", "controls.mkv", "finish.mp4", "mkv-aac.mkv"}
 
 
 class MediaHandler(BaseHTTPRequestHandler):

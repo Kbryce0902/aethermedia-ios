@@ -36,6 +36,11 @@ public final class PlaybackEngine: NSObject, ObservableObject {
     private var watchdog: Task<Void, Never>?
     private var nativeSeekID: UUID?
     private var nativeResume: Double?
+    private var requestedStart: Double?
+    private var nativeDisplayReady: (() -> Bool)?
+    private var nativeVideoStarted = false
+    private var firstUnconfirmedTime: Double?
+    private var extendedVideoStarted = false
     private var wantsNativePlayback = true
     private var sample: (position: Double, duration: Double)?
     var hasPresentedMedia: Bool { sample != nil }
@@ -112,6 +117,7 @@ public final class PlaybackEngine: NSObject, ObservableObject {
         setState(.loading)
         activateAudioSession()
         let resume = startAtSeconds.flatMap { $0.isFinite && $0 > 0 ? $0 : nil }
+        requestedStart = resume
         if assessment.recommendedPlayer == .vlcKit {
             startExtendedPlayer(stream: stream, resumeSeconds: resume)
         } else {
@@ -126,6 +132,8 @@ public final class PlaybackEngine: NSObject, ObservableObject {
         let item = AVPlayerItem(url: stream.streamURL)
         let native = AVPlayer(playerItem: item)
         native.automaticallyWaitsToMinimizeStalling = true
+        // AVPlayer may start audio even when it cannot decode the video track.
+        native.isMuted = true
         player = native
 
         item.publisher(for: \.status).receive(on: DispatchQueue.main).sink { [weak self, weak item] status in
@@ -150,11 +158,12 @@ public final class PlaybackEngine: NSObject, ObservableObject {
                 guard let self, let native, self.player === native, !self.state.isTerminal else { return }
                 switch status {
                 case .playing:
-                    self.setState(.playing)
+                    self.setState(self.nativeVideoStarted ? .playing : .loading)
+                    self.captureNativeProgress(force: false)
                 case .waitingToPlayAtSpecifiedRate:
                     self.setState(.buffering)
                 case .paused:
-                    if self.state == .playing || self.state == .buffering {
+                    if self.state == .playing || self.state == .buffering || self.firstUnconfirmedTime != nil {
                         self.setState(.paused)
                         self.captureNativeProgress(force: true)
                     }
@@ -171,7 +180,11 @@ public final class PlaybackEngine: NSObject, ObservableObject {
         }
         timeObservation = PlaybackTimeObservation(player: native, token: token)
         observeNativeItem(.AVPlayerItemTimeJumped, item: item) { $0.captureNativeProgress(force: true) }
-        observeNativeItem(.AVPlayerItemDidPlayToEndTime, item: item) { $0.finishPlayback() }
+        observeNativeItem(.AVPlayerItemDidPlayToEndTime, item: item) { engine in
+            engine.captureNativeProgress(force: false)
+            if engine.nativeVideoStarted { engine.finishPlayback() }
+            else { engine.fallbackToVideoLAN() }
+        }
         observeNativeItem(.AVPlayerItemFailedToPlayToEndTime, item: item) { $0.fallbackToVideoLAN() }
     }
 
@@ -185,10 +198,17 @@ public final class PlaybackEngine: NSObject, ObservableObject {
             }.store(in: &cancellables)
     }
 
-    private func fallbackToVideoLAN() {
+    // Query the actual presentation surface. A nonzero size or running clock
+    // does not imply that AVKit has a decoded frame ready to display.
+    func bindDisplay(for native: AVPlayer, isReady: @escaping () -> Bool) {
+        guard player === native else { return }
+        nativeDisplayReady = isReady
+    }
+
+    func fallbackToVideoLAN() {
         guard let stream = currentStream, player != nil, !state.isTerminal else { return }
         captureNativeProgress(force: true)
-        let position = nativeResume ?? sample?.position
+        let position = sample?.position ?? requestedStart
         stopNativePlayer()
         startExtendedPlayer(stream: stream, resumeSeconds: position)
         resetWatchdogClock()
@@ -196,13 +216,16 @@ public final class PlaybackEngine: NSObject, ObservableObject {
 
     private func startExtendedPlayer(stream: PlayableStream, resumeSeconds: Double?) {
         activeEngine = .vlcKit
+        firstUnconfirmedTime = nil
+        extendedVideoStarted = false
         setState(.loading)
         let controller = ExtendedPlaybackController(stream: stream, resumeSeconds: resumeSeconds)
         controller.onStateChange = { [weak self, weak controller] value in
             guard let self, let controller, self.extendedController === controller, !self.state.isTerminal else { return }
             switch value {
             case .completed:
-                self.finishPlayback()
+                if self.extendedVideoStarted { self.finishPlayback() }
+                else { self.failPlayback("This stream ended without video. Try another source.") }
             case .failed(let message):
                 self.failPlayback(message)
             default:
@@ -212,7 +235,13 @@ public final class PlaybackEngine: NSObject, ObservableObject {
         }
         controller.onTimeUpdate = { [weak self, weak controller] current, duration in
             guard let self, let controller, self.extendedController === controller else { return }
-            self.receiveSample(position: current, duration: duration, presenting: controller.hasVideoOutput)
+            let output = controller.hasVideoOutput
+            if output { self.extendedVideoStarted = true }
+            else if !self.extendedVideoStarted && self.clockAdvancedWithoutVideo(current) {
+                self.failPlayback("This stream played audio without video. Try another source.")
+                return
+            }
+            self.receiveSample(position: current, duration: duration, presenting: output)
         }
         extendedController = controller
         controller.play()
@@ -324,9 +353,31 @@ public final class PlaybackEngine: NSObject, ObservableObject {
         extendedController?.currentSeconds ?? player?.currentTime().seconds ?? 0
     }
 
+    // Measure media time from the first sample after resume, not from zero.
+    // A paused or buffering player uses the normal stall policy instead.
+    private func clockAdvancedWithoutVideo(_ position: Double) -> Bool {
+        guard position.isFinite, position >= 0 else { return false }
+        guard let first = firstUnconfirmedTime, position >= first else {
+            firstUnconfirmedTime = position
+            return false
+        }
+        return position - first >= 4
+    }
+
     private func captureNativeProgress(force: Bool) {
         guard !state.isTerminal, nativeResume == nil, nativeSeekID == nil,
               let player, player.currentItem?.status == .readyToPlay else { return }
+        if !nativeVideoStarted {
+            guard nativeDisplayReady?() == true || player.isExternalPlaybackActive else {
+                if !force && clockAdvancedWithoutVideo(player.currentTime().seconds) {
+                    fallbackToVideoLAN()
+                }
+                return
+            }
+            nativeVideoStarted = true
+            player.isMuted = false
+            if player.timeControlStatus == .playing { setState(.playing) }
+        }
         receiveSample(position: player.currentTime().seconds, duration: player.currentItem?.duration.seconds ?? 0, presenting: true)
         if force { recordProgress(force: true) }
     }
@@ -414,6 +465,9 @@ public final class PlaybackEngine: NSObject, ObservableObject {
         cancellables.removeAll()
         nativeSeekID = nil
         nativeResume = nil
+        nativeDisplayReady = nil
+        nativeVideoStarted = false
+        firstUnconfirmedTime = nil
         player?.pause()
         player = nil
     }
@@ -432,6 +486,8 @@ public final class PlaybackEngine: NSObject, ObservableObject {
         currentMediaItem = nil
         currentEpisode = nil
         sample = nil
+        requestedStart = nil
+        extendedVideoStarted = false
         lastPersistedPosition = nil
         lastPersistedAt = .distantPast
         wasPlayingBeforeInterruption = false

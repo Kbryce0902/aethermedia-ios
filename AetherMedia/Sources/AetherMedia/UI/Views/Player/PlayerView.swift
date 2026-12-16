@@ -55,6 +55,16 @@ public struct PlayerView: View {
                     .allowsHitTesting(false)
             }
 
+            if playbackEngine.player != nil && playbackEngine.state == .paused {
+                Button("Try VLC") { playbackEngine.fallbackToVideoLAN() }
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 16).frame(minHeight: 44)
+                    .background(.ultraThinMaterial, in: Capsule())
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 82)
+                    .accessibilityIdentifier("switch-to-vlc")
+            }
+
             Button { close() } label: {
                 Image(systemName: "xmark").font(.headline).padding(14)
                     .background(.ultraThinMaterial).clipShape(Circle())
@@ -78,7 +88,7 @@ public struct PlayerView: View {
         if let controller = playbackEngine.extendedController {
             ExtendedVideoPlayer(controller: controller).id(ObjectIdentifier(controller))
         } else if let player = playbackEngine.player {
-            NativeVideoPlayer(player: player).ignoresSafeArea()
+            NativeVideoPlayer(player: player, engine: playbackEngine).ignoresSafeArea()
         }
     }
 
@@ -106,12 +116,21 @@ public struct PlayerView: View {
 }
 
 /// System controls retain scrubbing, media selection, AirPlay and PiP for AVPlayer.
+@MainActor
 private struct NativeVideoPlayer: UIViewControllerRepresentable {
     let player: AVPlayer
+    let engine: PlaybackEngine
+
+    private func attach(_ controller: AVPlayerViewController) {
+        controller.player = player
+        engine.bindDisplay(for: player) { [weak controller] in
+            controller?.isReadyForDisplay == true
+        }
+    }
 
     func makeUIViewController(context: Context) -> AVPlayerViewController {
         let controller = AVPlayerViewController()
-        controller.player = player
+        attach(controller)
         controller.showsPlaybackControls = true
         controller.allowsPictureInPicturePlayback = true
         controller.canStartPictureInPictureAutomaticallyFromInline = true
@@ -119,7 +138,7 @@ private struct NativeVideoPlayer: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ controller: AVPlayerViewController, context: Context) {
-        if controller.player !== player { controller.player = player }
+        if controller.player !== player { attach(controller) }
     }
 
     static func dismantleUIViewController(_ controller: AVPlayerViewController, coordinator: ()) {

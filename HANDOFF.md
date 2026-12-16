@@ -1,5 +1,9 @@
 # AetherMedia handoff
 
+## 0.4.6 (build 17) · Video startup
+
+The owner confirmed automatic selection in 0.4.5, then reported an advancing native clock with audio and a black screen. Gate local native progress on AVKit display readiness. Allow external playback. After four seconds of media without a picture, retry the same link from the requested position in VideoLAN. If VideoLAN never produces video, treat that as a startup failure. Retain the existing automatic queue and manual picker. Pause native playback to try VLC manually. Test with a silent AAC-only MP4 and a forced missing native frame after resume, plus both existing playback suites. No account, source ranking or storage changes.
+
 ## 0.4.5 (build 16) · Playback recovery
 
 The reported HTTP 451 and service code 35 occurred during addMagnet. Verified RealDebridClient.swift against the 0.3.7 release commit. Both Git blob IDs are 917ef6d142cb8f757b81b09678c65951524c0249. No ownership field is transmitted. Leave the request and account flow intact.
