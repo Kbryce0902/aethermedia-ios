@@ -4,6 +4,10 @@
 
 The owner confirmed automatic selection in 0.4.5, then reported an advancing native clock with audio and a black screen. Gate local native progress on AVKit display readiness. Allow external playback. After four seconds of media without a picture, retry the same link from the requested position in VideoLAN. If VideoLAN never produces video, treat that as a startup failure. Retain the existing automatic queue and manual picker. Pause native playback to try VLC manually. Test with a silent AAC-only MP4 and a forced missing native frame after resume, plus both existing playback suites. No account, source ranking or storage changes.
 
+Build 17 completed successfully in [run 49685799409](https://github.com/Kbryce0902/aethermedia-ios/actions/runs/49685799409), job 153046646133, source commit 1146f3f7a33270700acf9002f3f732f40467830f, Xcode 26.6. All 96 packaging checks passed. Portable suite: 111 passed, one skipped. Hosted iOS suite: 132 passed, three skipped. Six UI tests passed. Specifically verified native clock without a picture switching the same file to VLC at the saved position, and audio-only MP4 advancing to a real video source without false watch progress. No live account or physical iPhone test was performed.
+
+Downloaded and inspected artifact 16950042489; archive digest matches GitHub. Verified IPA version 0.4.6/build 17, bundle com.kellen.aethermedia, minimum iOS 17.0, arm64 device executable and VLCKit (same binary digest as 0.4.5), archive CRC and unsigned state. 20,451,539 bytes; SHA-256 1bc2722acc09eebe449205aa79ec68fdebd9e73eba0ddbc8d29da0405c94d915. Saved the unsigned IPA to the owner's iOS Aether Library. Next: install in place with the same signing identity and reproduce the previously audio-only stream. No further code changes were made in the resumed conversation.
+
 ## 0.4.5 (build 16) · Playback recovery
 
 The reported HTTP 451 and service code 35 occurred during addMagnet. Verified RealDebridClient.swift against the 0.3.7 release commit. Both Git blob IDs are 917ef6d142cb8f757b81b09678c65951524c0249. No ownership field is transmitted. Leave the request and account flow intact.
