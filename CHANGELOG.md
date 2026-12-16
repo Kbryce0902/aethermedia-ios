@@ -1,3 +1,14 @@
+# AetherMedia 0.4.7 · build 18
+
+- Native and VLC-backed Picture-in-Picture using AVKit and VideoLAN's public video output protocols.
+- Discover video-capable Google Cast receivers on Wi-Fi, transfer the existing stream at the saved position, and return to local playback if disconnected or failed.
+- Native AirPlay route picker and VLC screen-mirroring guidance. Receiver hardware and supported formats determine availability.
+- Preserve the existing source, account and watch progress logic.
+
+# AetherMedia 0.4.6 · build 17
+
+- Detect audio-only native playback and retry the same source in VLC at the saved position. Advance to another source if VLC cannot show video. Avoid false progress. Manual Try VLC is available when paused.
+
 # AetherMedia 0.4.5 · build 16
 
 - Skip duplicate listings of a refused file during the current selection. Allow the automatic queue to continue past eight refusals and offer **Try remaining streams** for further choices.

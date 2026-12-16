@@ -4,7 +4,7 @@ A standalone iOS 17+ media app with a touch interface, Real-Debrid device author
 
 This repository contains only AetherMedia. It starts with a fresh source snapshot and does not include other projects, previous repository history, account data, or old workflow logs.
 
-**Version 0.4.5 (build 16)** checks for matching cloud videos and skips duplicate listings when Real-Debrid declines a file. Use **Play** for automatic selection. In **Choose Stream**, use **Try remaining streams** after a failed selection or **Play from Files** for a local copy. Red Light keeps its own source list.
+**Version 0.4.7 (build 18)** adds VLC picture-in-picture, Chromecast/Google TV playback, an AirPlay picker and local playback recovery on receiver failure. The 0.4.6 video-startup recovery and 0.4.5 stream selection remain.
 
 [Changelog](CHANGELOG.md) · [Test results](AetherMedia/verification/RESULTS.json)
 

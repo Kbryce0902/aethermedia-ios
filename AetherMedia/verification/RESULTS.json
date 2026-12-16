@@ -1,62 +1,57 @@
 {
-  "version": "0.4.5",
-  "build": "16",
-  "source_commit": "007ed9ae748dc87bf6d3d706d701569e7b016e82",
-  "github_run": "https://github.com/Kbryce0902/aethermedia-ios/actions/runs/49675482693",
-  "github_job": 153010614321,
+  "version": "0.4.7",
+  "build": "18",
+  "source_commit": "4af9e571acb1e1481aaa110f53aa72cdbab1b8d4",
+  "github_run": "https://github.com/Kbryce0902/aethermedia-ios/actions/runs/49704886361",
+  "github_job": 153110964366,
   "toolchain": "Xcode 26.6 / Swift 6.3.3",
-  "offline_packaging_checks": 96,
+  "offline_packaging_checks": 99,
   "core": {
     "passed": 111,
     "skipped_opt_in": 1,
     "failures": 0
   },
   "hosted_ios": {
-    "passed": 131,
+    "passed": 132,
     "skipped_opt_in": 3,
     "failures": 0
   },
   "ui_ios": {
-    "passed": 5,
+    "passed": 7,
     "failures": 0,
     "uses_fixture_metadata_and_debrid_responses": true,
     "plays_real_media_over_http": true,
     "verified": [
-      "Automatic episode playback past a failed MKV startup without tapping a source",
-      "Completion, relaunch and manual selection of the next season episode",
-      "Automatic 1080p MP4 selection over 4K MKV, completion and removal from Continue Watching",
-      "Manual Red Light selection, MKV error recovery and controls, then automatic resume after relaunch",
-      "Simulated addMagnet HTTP 451 and code 35, declined listing removed, Try remaining streams led to playback completion"
+      "Output controls from native and extended playback; picker dismissal preserves playback",
+      "Audio-only MP4 advances to valid picture",
+      "Automatic startup recovery",
+      "Refused source recovery",
+      "Controls, completion, relaunch and resume"
     ]
   },
-  "public_discovery": "redlight-public-source-49675482693.json",
-  "public_film": "128 accepted results for Big Buck Bunny from four of seven services. Discovery only.",
+  "public_discovery": "redlight-public-source-49704886361.json",
   "device_package": {
-    "version": "0.4.5",
-    "bundle_version": "16",
+    "version": "0.4.7",
+    "build": "18",
     "bundle_identifier": "com.kellen.aethermedia",
-    "size_bytes": 20449305,
-    "sha256": "4af2ab6c16dec2b471af2ca188f2bcdae7ec82c6b875cd1bafe8804beb8835bd",
-    "cpu": "arm64",
-    "mach_o_platform": "iOS device",
     "minimum_ios": "17.0",
+    "size_bytes": 20480433,
+    "sha256": "5e119afb55327c88018e552f625900f75f20312c286ab0d183c1d0936f4fdab8",
+    "device_arm64": true,
     "archive_crc": "passed",
-    "device_binary_validation": "passed",
-    "vlckit_framework_embedded": true,
-    "vlckit_device_arm64": true,
-    "vlckit_sha256": "456334664f2ed1964d563747d2c868169c2a6bf4fbb2e28ed1dfaba2e8bb34e9",
-    "third_party_notices_bundled": true,
-    "has_code_signature_load_command": false,
-    "has_embedded_profile": false,
-    "signing_status": "Unsigned. Requires a compatible iOS signer.",
-    "artifact_id": 16943279712,
-    "artifact_zip_sha256": "317110cb97fed83c234cd8ae5686bf63982cfda8f39746ec8794f15bc9234bf7"
+    "vlckit_checksum": "456334664f2ed1964d563747d2c868169c2a6bf4fbb2e28ed1dfaba2e8bb34e9",
+    "local_network_discovery_configured": true,
+    "pip_bridge_present": true,
+    "unsigned": true,
+    "archive_sha256": "0c392cffa228ee60ee7a2c9fe45d47ddb1aadc00cbe0be12595919680e91c82c",
+    "artifact_id": 16958636021,
+    "signing_status": "Unsigned. Requires compatible iOS signer."
   },
-  "vlckit_binary_matches_037": true,
   "unverified": [
-    "Live account resolution in 0.4.5",
-    "Original reported sources on the physical iPhone",
-    "Signer update in place and existing data on device",
-    "PiP, AirPlay and hardware-specific formats"
+    "Actual physical iPhone PiP and cast discovery",
+    "Google Cast receiver picture, remux/transcode, background behavior",
+    "Direct AirPlay and VLC screen mirroring on a physical TV",
+    "Live Real-Debrid account playback",
+    "Same-signer update in place"
   ]
 }

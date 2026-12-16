@@ -1,4 +1,4 @@
-# Install Aether 0.4.5 on iPhone
+# Install Aether 0.4.7 on iPhone
 
 The unsigned arm64 package requires iOS 17 or later. The source archive is for development.
 
@@ -19,3 +19,11 @@ If the picker reports an error, expand **Details**. Note the operation, HTTP sta
 An HTTP 451 with Real-Debrid code 35 at “Adding the source” means Real-Debrid refused that file before issuing a playback URL. Aether skips duplicate listings of that file in this picker. Tap **Try remaining streams** if offered, or use **Play from Files** for your own video. Use media you are authorized to play. A search result alone does not establish that a file is playable.
 
 When comparing versions, use the same account, title, episode, provider and authorized file. Note whether the working result came from Search → Cloud, My Library, Red Light or the combined picker. Those paths can list different files for the same title.
+
+## Picture in picture and TV playback
+
+- Native AVKit video retains its system PiP and AirPlay buttons. The Cast button in Aether opens a video receiver picker for Chromecast and Google TV. The native AirPlay output picker is also available there.
+- VLC-backed video (including MKV) has a PiP button in its timeline controls when the system and drawable report support. Tap it before leaving the app. Close PiP before casting.
+- To cast, keep the video playing, tap the Cast to TV icon, grant Local Network access, and select a video-capable Chromecast or Google TV device on the same Wi-Fi. VideoLAN can remux/transcode for compatible receivers, without another source lookup. The phone must remain connected to the receiver. A receiver that cannot accept the video returns playback locally. Stop casting from the same output menu.
+- Apple TV and AirPlay-capable televisions can play native AVPlayer streams through AirPlay. VLC-only formats may use Control Center > Screen Mirroring instead of direct video AirPlay. Hardware/codec compatibility, local network connectivity, background casting and PiP eligibility are not universal.
+
